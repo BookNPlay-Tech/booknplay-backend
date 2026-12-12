@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12430.235
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
@@ -11,8 +11,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookNPlay.Application", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookNPlay.Domain", "src\BookNPlay.Domain\BookNPlay.Domain.csproj", "{A46FED01-A536-4F26-B438-8E11E7FFBA51}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "BookNPlay.Infrastructure", "BookNPlay.Infrastructure", "{B263D733-4214-FB36-479A-ADCB4DA79508}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookNplay.Infrastructure", "src\BookNPlay.Infrastructure\BookNplay.Infrastructure.csproj", "{244A30BF-5250-43D8-9C67-E1D9055F63AA}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
@@ -20,6 +18,15 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookNPlay.UnitTests", "tests\BookNPlay.UnitTests\BookNPlay.UnitTests.csproj", "{2310E770-2660-4E44-9926-F1E8B9FDDF44}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookNPlay.IntegrationTests", "tests\BookNPlay.IntegrationTests\BookNPlay.IntegrationTests.csproj", "{521A327C-0B8A-4697-86B2-029D1EE2F0A5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = ".github", ".github", "{E1BA81ED-B8B1-4D4B-B7BA-0A4577B053EA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{263FF1F2-FC41-4CD5-AA41-D5284536C5D0}"
+	ProjectSection(SolutionItems) = preProject
+		.env.example = .env.example
+		docker-compose.yml = docker-compose.yml
+		Dockerfile = Dockerfile
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -111,9 +118,11 @@ Global
 		{E7FC0E77-B7D2-451E-94F7-5A05D751D633} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{5E290325-5F31-4E93-BC19-ACB1258320AC} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{A46FED01-A536-4F26-B438-8E11E7FFBA51} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
-		{B263D733-4214-FB36-479A-ADCB4DA79508} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
-		{244A30BF-5250-43D8-9C67-E1D9055F63AA} = {B263D733-4214-FB36-479A-ADCB4DA79508}
+		{244A30BF-5250-43D8-9C67-E1D9055F63AA} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{2310E770-2660-4E44-9926-F1E8B9FDDF44} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{521A327C-0B8A-4697-86B2-029D1EE2F0A5} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {36F17ED2-5EB2-4E43-9B25-655CA1843FAB}
 	EndGlobalSection
 EndGlobal
