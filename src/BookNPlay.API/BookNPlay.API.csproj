@@ -17,5 +17,12 @@
     <ProjectReference Include="..\BookNPlay.Application\BookNPlay.Application.csproj" />
     <ProjectReference Include="..\BookNPlay.Infrastructure\BookNplay.Infrastructure.csproj" />
   </ItemGroup>
+  
+  <ItemGroup>
+    <Content Include="..\..\database\migrations\*.sql">
+      <Link>database\migrations\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 
 </Project>

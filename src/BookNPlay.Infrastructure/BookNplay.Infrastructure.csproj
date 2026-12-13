@@ -7,10 +7,17 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- Dapper and PostgreSQL -->
 		<PackageReference Include="Dapper" Version="2.1.100" />
+		<PackageReference Include="dbup-postgresql" Version="7.0.1" />
+		<PackageReference Include="Npgsql" Version="11.0.0" />
+
+		<!-- Entity Framework Core -->
 		<PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.15" />
 		<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+
+		<!-- Configuration -->
+		<PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.15" />
 	</ItemGroup>
 
 	<ItemGroup>
