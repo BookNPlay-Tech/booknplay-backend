@@ -17,6 +17,16 @@ Content-Type: application/json
 
 ###
 
+# Google login. Send the Google ID token from the client.
+POST {{BookNPlay.API_HostAddress}}/api/auth/google
+Content-Type: application/json
+
+{
+  "idToken": "<google-id-token>"
+}
+
+###
+
 # Requires the Authorization header with the token from /api/auth/dev-token.
 GET {{BookNPlay.API_HostAddress}}/api/auth/me
 Authorization: Bearer <access-token>
