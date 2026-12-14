@@ -1,4 +1,7 @@
-﻿using BookNPlay.Infrastructure.Persistence;
+﻿using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
+using BookNPlay.Application.Features.Authentication.Jwt.Settings;
+using BookNPlay.Infrastructure.Features.Authentication.Jwt;
+using BookNPlay.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +20,10 @@ namespace BookNPlay.Infrastructure
             }
 
             services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+            services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+            services.AddScoped<IJwtTokenService, JwtTokenService>();
+
             return services;
         }
     }

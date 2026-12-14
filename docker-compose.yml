@@ -10,6 +10,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "${ConnectionStrings__DefaultConnection:?Set ConnectionStrings__DefaultConnection in .env}"
+      Jwt__Key: "${Jwt__Key:?Set Jwt__Key in .env}"
+      Jwt__Issuer: "${Jwt__Issuer:-BookNPlay}"
+      Jwt__Audience: "${Jwt__Audience:-BookNPlay.Client}"
     restart: unless-stopped
 
   postgres:
