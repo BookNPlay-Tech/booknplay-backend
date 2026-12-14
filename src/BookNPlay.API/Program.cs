@@ -1,6 +1,7 @@
 
 using BookNPlay.API.Features.Authentication.Endpoints;
 using BookNPlay.API.Features.Authentication.Extensions;
+using BookNPlay.API.Filters;
 using BookNPlay.Application;
 using BookNPlay.Infrastructure;
 using BookNPlay.Infrastructure.Database;
@@ -20,7 +21,10 @@ builder.Services.AddScoped<IDbConnectionFactory>(
 builder.Services.AddScoped<DatabaseMigrationRunner>();
 
 // Register application and infrastructure services
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<FluentValidationFilter>();
+});
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
