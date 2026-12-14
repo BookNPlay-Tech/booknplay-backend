@@ -13,6 +13,7 @@ services:
       Jwt__Key: "${Jwt__Key:?Set Jwt__Key in .env}"
       Jwt__Issuer: "${Jwt__Issuer:-BookNPlay}"
       Jwt__Audience: "${Jwt__Audience:-BookNPlay.Client}"
+      Google__ClientIds__0: "${Google__ClientIds__0:-}"
     restart: unless-stopped
 
   postgres:
