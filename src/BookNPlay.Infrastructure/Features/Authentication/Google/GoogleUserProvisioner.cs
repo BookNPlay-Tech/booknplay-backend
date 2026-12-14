@@ -1,5 +1,7 @@
 using BookNPlay.Application.Features.Authentication.Google.DTOs;
 using BookNPlay.Application.Features.Authentication.Google.Interfaces;
+using BookNPlay.Domain.Constants.Identity;
+using BookNPlay.Domain.Enums.Identity;
 using BookNPlay.Infrastructure.Database;
 using Microsoft.Extensions.Logging;
 
@@ -7,6 +9,8 @@ namespace BookNPlay.Infrastructure.Features.Authentication.Google;
 
 public sealed class GoogleUserProvisioner : IGoogleUserProvisioner
 {
+    private const string PlayerRoleCode = "PLAYER";
+
     private readonly IDbConnectionFactory _connectionFactory;
     private readonly ILogger<GoogleUserProvisioner> _logger;
 
@@ -18,14 +22,144 @@ public sealed class GoogleUserProvisioner : IGoogleUserProvisioner
         _logger = logger;
     }
 
-    public Task<GoogleLoginResult> FindOrCreateUserAsync(
+    public async Task<GoogleLoginResult> FindOrCreateUserAsync(
         GoogleUserInfo googleUser,
         CancellationToken cancellationToken = default)
     {
-        _ = _connectionFactory;
-        _ = _logger;
+        ArgumentNullException.ThrowIfNull(googleUser);
 
-        return Task.FromException<GoogleLoginResult>(
-            new NotImplementedException("Google user provisioning is not implemented yet."));
+        if (string.IsNullOrWhiteSpace(googleUser.Subject))
+        {
+            throw new ArgumentException(
+                "Google subject is required.",
+                nameof(googleUser));
+        }
+
+        var provider = LoginProviders.Google;
+        var subject = GoogleUserMapper.Truncate(
+            googleUser.Subject,
+            GoogleUserMapper.ProviderSubjectMaxLength);
+        var providerEmail = GoogleUserMapper.TruncateNullable(
+            googleUser.Email,
+            GoogleUserMapper.EmailMaxLength);
+        var email = googleUser.EmailVerified
+            ? GoogleUserMapper.TruncateNullable(
+                googleUser.Email,
+                GoogleUserMapper.EmailMaxLength)
+            : null;
+        var normalizedEmail = GoogleUserMapper.NormalizeEmail(email);
+        var pictureUrl = GoogleUserMapper.TruncateNullable(
+            googleUser.PictureUrl,
+            GoogleUserMapper.ProfileImagePathMaxLength);
+
+        await using var connection =
+            await _connectionFactory.CreateConnectionAsync();
+        await using var transaction =
+            await connection.BeginTransactionAsync(cancellationToken);
+
+        var existing = await GoogleUserRepository.FindByExternalLoginAsync(
+            connection,
+            transaction,
+            provider,
+            subject,
+            cancellationToken);
+
+        if (existing is not null)
+        {
+            if (!existing.IsDeleted)
+            {
+                await GoogleUserRepository.TouchUserAsync(
+                    connection,
+                    transaction,
+                    existing.UserId,
+                    pictureUrl,
+                    cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return GoogleUserMapper.Map(existing, isNewUser: false);
+        }
+
+        if (normalizedEmail is not null)
+        {
+            existing = await GoogleUserRepository.FindByNormalizedEmailAsync(
+                connection,
+                transaction,
+                normalizedEmail,
+                cancellationToken);
+
+            if (existing is not null)
+            {
+                if (!existing.IsDeleted)
+                {
+                    await GoogleUserRepository.LinkExternalLoginAsync(
+                        connection,
+                        transaction,
+                        existing.UserId,
+                        provider,
+                        subject,
+                        providerEmail,
+                        cancellationToken);
+
+                    await GoogleUserRepository.TouchUserAsync(
+                        connection,
+                        transaction,
+                        existing.UserId,
+                        pictureUrl,
+                        cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+
+                return GoogleUserMapper.Map(existing, isNewUser: false);
+            }
+        }
+
+        var roleId = await GoogleUserRepository.GetRoleIdAsync(
+            connection,
+            transaction,
+            PlayerRoleCode,
+            cancellationToken);
+
+        var fullName = GoogleUserMapper.ResolveFullName(googleUser);
+        var userId = await GoogleUserRepository.CreateUserAsync(
+            connection,
+            transaction,
+            roleId,
+            fullName,
+            email,
+            normalizedEmail,
+            pictureUrl,
+            cancellationToken);
+
+        await GoogleUserRepository.CreateProfileAsync(
+            connection,
+            transaction,
+            userId,
+            cancellationToken);
+
+        await GoogleUserRepository.LinkExternalLoginAsync(
+            connection,
+            transaction,
+            userId,
+            provider,
+            subject,
+            providerEmail,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Created user {UserId} from Google login.",
+            userId);
+
+        return new GoogleLoginResult(
+            userId,
+            fullName,
+            email,
+            PlayerRoleCode,
+            AccountStatus.Active,
+            IsNewUser: true);
     }
 }

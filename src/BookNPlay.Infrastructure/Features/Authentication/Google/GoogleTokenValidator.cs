@@ -1,6 +1,7 @@
 using BookNPlay.Application.Features.Authentication.Google.DTOs;
 using BookNPlay.Application.Features.Authentication.Google.Interfaces;
 using BookNPlay.Application.Features.Authentication.Google.Settings;
+using Google.Apis.Auth;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -19,14 +20,53 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
         _logger = logger;
     }
 
-    public Task<GoogleUserInfo?> ValidateIdTokenAsync(
+    public async Task<GoogleUserInfo?> ValidateIdTokenAsync(
         string idToken,
         CancellationToken cancellationToken = default)
     {
-        _ = _settings;
-        _ = _logger;
+        if (string.IsNullOrWhiteSpace(idToken))
+        {
+            return null;
+        }
 
-        return Task.FromException<GoogleUserInfo?>(
-            new NotImplementedException("Google ID token validation is not implemented yet."));
+        var clientIds = _settings.ClientIds
+            .Where(clientId => !string.IsNullOrWhiteSpace(clientId))
+            .Select(clientId => clientId.Trim())
+            .ToArray();
+
+        if (clientIds.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Google authentication is not configured. Configure 'Google:ClientIds'.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var payload = await GoogleJsonWebSignature.ValidateAsync(
+                idToken,
+                new GoogleJsonWebSignature.ValidationSettings
+                {
+                    Audience = clientIds
+                });
+
+            if (string.IsNullOrWhiteSpace(payload.Subject))
+            {
+                return null;
+            }
+
+            return new GoogleUserInfo(
+                payload.Subject,
+                payload.Email,
+                Convert.ToBoolean(payload.EmailVerified),
+                payload.Name,
+                payload.Picture);
+        }
+        catch (InvalidJwtException exception)
+        {
+            _logger.LogWarning(exception, "Google ID token validation failed.");
+            return null;
+        }
     }
 }
