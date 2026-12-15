@@ -7,6 +7,7 @@ using BookNPlay.Infrastructure;
 using BookNPlay.Infrastructure.Database;
 using BookNplay.Infrastructure.Database.Migrations;
 using Microsoft.OpenApi;
+using BookNPlay.API.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,8 @@ builder.Services.AddControllers(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
+
+builder.Services.AddSignalR();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -110,7 +113,9 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
+
 app.MapControllers();
 app.MapJwtAuthEndpoints(app.Environment);
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();
