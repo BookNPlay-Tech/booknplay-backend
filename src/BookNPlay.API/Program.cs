@@ -1,8 +1,12 @@
 
+using BookNPlay.API.Features.Authentication.Endpoints;
+using BookNPlay.API.Features.Authentication.Extensions;
+using BookNPlay.API.Filters;
 using BookNPlay.Application;
 using BookNPlay.Infrastructure;
 using BookNPlay.Infrastructure.Database;
 using BookNplay.Infrastructure.Database.Migrations;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,11 +21,38 @@ builder.Services.AddScoped<IDbConnectionFactory>(
 builder.Services.AddScoped<DatabaseMigrationRunner>();
 
 // Register application and infrastructure services
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<FluentValidationFilter>();
+});
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication(builder.Configuration);
 
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "BookNPlay API",
+        Version = "v1"
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter the JWT access token."
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
 
 var app = builder.Build();
 
@@ -71,12 +102,15 @@ app.MapGet("/api/database/health", async (
 // Configure HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapJwtAuthEndpoints(app.Environment);
 
 app.Run();
