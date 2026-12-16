@@ -1,11 +1,13 @@
 ﻿using BookNPlay.Application.Features.Otp.DTOs;
 using BookNPlay.Application.Features.Otp.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BookNPlay.API.Features.Otp
 {
     [ApiController]
     [Route("api/[controller]")]
+    [EnableRateLimiting("otp")]
     public sealed class OtpController : ControllerBase
     {
         private readonly IOtpService _otpService;
