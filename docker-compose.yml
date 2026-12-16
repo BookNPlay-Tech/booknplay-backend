@@ -14,6 +14,7 @@ services:
       Jwt__Issuer: "${Jwt__Issuer:-BookNPlay}"
       Jwt__Audience: "${Jwt__Audience:-BookNPlay.Client}"
       Google__ClientIds__0: "${Google__ClientIds__0:-}"
+      WhatsApp__AccessToken: "YOUR_META_ACCESS_TOKEN"
     restart: unless-stopped
 
   postgres:
