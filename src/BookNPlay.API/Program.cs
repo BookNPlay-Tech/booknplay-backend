@@ -1,13 +1,18 @@
 
+using BookNplay.Infrastructure.Database.Migrations;
+using BookNplay.Infrastructure.Features.Otp.WhatsApp;
 using BookNPlay.API.Features.Authentication.Endpoints;
 using BookNPlay.API.Features.Authentication.Extensions;
 using BookNPlay.API.Filters;
+using BookNPlay.API.Hubs;
 using BookNPlay.Application;
+using BookNPlay.Application.Features.Otp.DTOs;
+using BookNPlay.Application.Features.Otp.Interfaces;
 using BookNPlay.Infrastructure;
 using BookNPlay.Infrastructure.Database;
-using BookNplay.Infrastructure.Database.Migrations;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
-using BookNPlay.API.Hubs;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +38,19 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddSignalR();
 
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.Configure<OtpSettings>(builder.Configuration.GetSection("Otp"));
+
+// Redis connection
+builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
+{
+    var connectionString = builder.Configuration
+        .GetSection("Redis")["ConnectionString"]
+        ?? throw new InvalidOperationException(
+            "Redis connection string is missing.");
+
+    return ConnectionMultiplexer.Connect(connectionString);
+});
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
@@ -56,6 +74,20 @@ builder.Services.AddSwaggerGen(options =>
         [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
 });
+
+builder.Services.Configure<WhatsAppSettings>(
+    builder.Configuration.GetSection("WhatsApp"));
+
+builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>(
+    (serviceProvider, client) =>
+    {
+        var settings = serviceProvider
+            .GetRequiredService<IOptions<WhatsAppSettings>>()
+            .Value;
+
+        client.BaseAddress = new Uri(
+            settings.BaseUrl.TrimEnd('/') + "/");
+    });
 
 var app = builder.Build();
 
