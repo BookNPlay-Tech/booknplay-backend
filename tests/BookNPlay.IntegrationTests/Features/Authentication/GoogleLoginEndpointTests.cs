@@ -82,10 +82,12 @@ public sealed class GoogleLoginEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task GoogleLogin_Success_ReturnsAccessTokenAndProfile()
+    public async Task GoogleLogin_Success_SetsCookiesAndReturnsProfile()
     {
         var googleUser = CreateGoogleUser();
-        var userId = Guid.NewGuid();
+        using var scope = _factory.Services.CreateScope();
+        var accounts = scope.ServiceProvider.GetRequiredService<BookNPlay.Application.Features.Authentication.Login.IAccounts>();
+        var userId = (await accounts.Register(new("testgoogle", "unused", "Test Player", "Kochi", "+919999900000")))!.Value;
         _validator.User = googleUser;
         _provisioner.Result = new GoogleLoginResult(
             userId,
@@ -101,14 +103,14 @@ public sealed class GoogleLoginEndpointTests : IDisposable
             new GoogleLoginRequest { IdToken = "valid-token" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<GoogleLoginResponse>();
+        Assert.DoesNotContain("accessToken", await response.Content.ReadAsStringAsync());
+        Assert.Equal(2, response.Headers.GetValues("Set-Cookie").Count());
+        var body = await response.Content.ReadFromJsonAsync<BookNPlay.Application.Features.Authentication.Login.Profile>();
         Assert.NotNull(body);
-        Assert.False(string.IsNullOrWhiteSpace(body!.AccessToken));
         Assert.Equal(userId, body.UserId);
         Assert.Equal("Test Player", body.FullName);
-        Assert.Equal(googleUser.Email, body.Email);
         Assert.Equal("PLAYER", body.RoleCode);
-        Assert.True(body.IsNewUser);
+        Assert.False(body.IsNewUser);
         Assert.Equal("valid-token", _validator.LastToken);
         Assert.Equal(googleUser, _provisioner.LastUser);
     }
