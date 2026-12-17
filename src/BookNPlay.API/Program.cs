@@ -150,4 +150,11 @@ app.MapControllers();
 app.MapJwtAuthEndpoints(app.Environment);
 app.MapHub<NotificationHub>("/hubs/notifications");
 
+
+app.MapGet("/tmp/sports", async (BookNPlay.Application.Features.Sports.Interfaces.ISportRepository r) =>
+    Results.Ok(await r.GetAllAsync(false)));
+app.MapGet("/tmp/formats", async (BookNPlay.Application.Features.SportFormats.Interfaces.ISportFormatRepository r) =>
+    Results.Ok(await r.GetAllAsync(0, false)));
+
+
 app.Run();

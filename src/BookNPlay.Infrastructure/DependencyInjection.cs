@@ -8,6 +8,10 @@ using BookNPlay.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using BookNPlay.Application.Features.SportFormats.Interfaces;
+using BookNPlay.Application.Features.Sports.Interfaces;
+using BookNPlay.Infrastructure.Features.SportFormats;
+using BookNPlay.Infrastructure.Features.Sports;
 
 namespace BookNPlay.Infrastructure
 {
@@ -30,6 +34,11 @@ namespace BookNPlay.Infrastructure
             services.Configure<GoogleSettings>(configuration.GetSection(GoogleSettings.SectionName));
             services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
             services.AddScoped<IGoogleUserProvisioner, GoogleUserProvisioner>();
+
+
+            services.AddScoped<ISportRepository, SportRepository>();
+            services.AddScoped<ISportFormatRepository, SportFormatRepository>();
+
 
             return services;
         }
