@@ -2,8 +2,10 @@
 using BookNPlay.Application.Features.Authentication.Google.Settings;
 using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
 using BookNPlay.Application.Features.Authentication.Jwt.Settings;
+using BookNPlay.Application.Features.Handlers.Interfaces;
 using BookNPlay.Infrastructure.Features.Authentication.Google;
 using BookNPlay.Infrastructure.Features.Authentication.Jwt;
+using BookNPlay.Infrastructure.Features.Handlers;
 using BookNPlay.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +32,8 @@ namespace BookNPlay.Infrastructure
             services.Configure<GoogleSettings>(configuration.GetSection(GoogleSettings.SectionName));
             services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
             services.AddScoped<IGoogleUserProvisioner, GoogleUserProvisioner>();
+
+            services.AddScoped<IHandlerRepository, HandlerRepository>();
 
             return services;
         }
