@@ -7,28 +7,35 @@
 
 ## Goal
 Deliver a small, safe backend foundation slice:
-1. Global exception handling (consistent API errors + correlation/trace ID)
-2. Handler setup foundation (basic structure on top of existing handler tables/entities)
+1. Global exception handling (consistent API errors + correlation/trace ID) ✅
+2. Handler setup foundation (basic structure on top of existing handler tables/entities) ⏳ (next, after team confirms endpoint/DTO contract)
 
 ## Already exists in repo (do not recreate)
 - Handler migration: `database/migrations/002_create_owner_handler_management.sql`
 - Handler entities: `src/BookNPlay.Domain/Entities/Handlers/*`
 - FluentValidation filter exists: `src/BookNPlay.API/Filters/FluentValidationFilter.cs`
 
-## Day-by-day
-- **Day 1:** Setup branch, understand code, confirm scope with team.
-- **Day 2:** Add global exception handling middleware + custom exceptions + Program.cs wiring.
-- **Day 3:** Add handler DTOs/validators/interfaces/service skeleton.
-- **Day 4:** Add handler repository + controller minimal endpoints.
-- **Day 5:** Test (`dotnet build`, `dotnet test`), clean up, open PR.
+## Week 1 progress (completed / remaining)
+- **Day 1:** Setup branch, understood code, confirmed scope. ✅
+- **Day 2:** Added global exception handling middleware + custom exceptions + minimal `Program.cs` wiring. ✅
+- **Day 3:** Handler DTOs/validators/interfaces/service skeleton. ⏳ Pending team API/DTO contract.
+- **Day 4:** Handler repository + controller minimal endpoints. ⏳ Pending team API/DTO contract.
+- **Day 5:** Build/test/cleanup/PR. ✅ (exception-handling slice built and unit-tested)
 
-## Exception handling scope (Day 2)
+## Exception handling scope (completed)
 - `NotFoundException` -> 404
 - `ForbiddenException` -> 403
 - `ConflictException` -> 409
-- `ValidationException` / FluentValidation errors -> 400
-- Unexpected error -> 500 (safe message, no stack trace)
-- Include `traceId` / `X-Correlation-ID` in response.
+- `ValidationException` / FluentValidation errors -> 400 (includes validation `errors`)
+- `BadHttpRequestException` -> 400
+- `UnauthorizedAccessException` -> 401
+- Unexpected error -> 500 (safe message, no stack trace/internal leak)
+- Includes `traceId` and `X-Correlation-ID` in response.
+
+## Verification completed
+- `dotnet build` (API) ✅ passed
+- Unit tests (xUnit, `GlobalExceptionMiddlewareTests`) ✅ **6 passed, 0 failed**
+- Bug fixed: validation error details serialization corrected (`ValidationProblemDetails` serialized by runtime type)
 
 ## Safety rules
 - Do not commit to `main`/`develop` directly.
