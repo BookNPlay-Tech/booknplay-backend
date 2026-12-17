@@ -56,9 +56,9 @@ public sealed class GlobalExceptionMiddleware
                 correlationId, statusCode, context.Request.Path);
         }
 
-        context.Response.Clear();
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/problem+json";
+        context.Response.Headers[CorrelationIdHeader] = correlationId;
 
         ProblemDetails problemDetails = errors is null
             ? new ProblemDetails
@@ -78,7 +78,7 @@ public sealed class GlobalExceptionMiddleware
 
         problemDetails.Extensions["traceId"] = correlationId;
 
-        await context.Response.WriteAsync(JsonSerializer.Serialize(problemDetails, JsonOptions));
+        await context.Response.WriteAsync(JsonSerializer.Serialize(problemDetails, problemDetails.GetType(), JsonOptions));
     }
 
     private (int StatusCode, string Title, string Detail, IDictionary<string, string[]>? Errors) MapException(
