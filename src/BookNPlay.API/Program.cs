@@ -211,21 +211,32 @@ if (args.Contains("--migrate"))
 app.MapGet("/api/database/health", async (
     IDbConnectionFactory connectionFactory) =>
 {
-    await using var connection =
-        await connectionFactory.CreateConnectionAsync();
-
-    await using var command = new Npgsql.NpgsqlCommand(
-        "SELECT current_database(), version();",
-        connection);
-
-    await using var reader = await command.ExecuteReaderAsync();
-    await reader.ReadAsync();
-
-    return Results.Ok(new
+    try
     {
-        Database = reader.GetString(0),
-        Version = reader.GetString(1)
-    });
+        await using var connection =
+            await connectionFactory.CreateConnectionAsync();
+
+        await using var command = new Npgsql.NpgsqlCommand(
+            "SELECT current_database(), version();",
+            connection);
+
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+
+        return Results.Ok(new
+        {
+            Database = reader.GetString(0),
+            Version = reader.GetString(1)
+        });
+    }
+    catch (Exception exception)
+    {
+        app.Logger.LogError(exception, "Database health check failed.");
+
+        return Results.Json(
+            new { message = "Database is unavailable." },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
 });
 
 // Configure HTTP request pipeline
@@ -235,7 +246,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 if (allowedOrigins.Length > 0)
 {
@@ -252,3 +266,5 @@ app.MapJwtAuthEndpoints(app.Environment);
 app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();
+
+public partial class Program { }

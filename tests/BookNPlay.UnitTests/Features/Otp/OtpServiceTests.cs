@@ -1,4 +1,5 @@
 using BookNPlay.Application.Features.Otp.DTOs;
+using BookNPlay.Application.Features.Otp.Exceptions;
 using BookNPlay.Application.Features.Otp.Interfaces;
 using BookNPlay.Application.Features.Otp.Services;
 using BookNPlay.Domain.Enums.Identity;
@@ -113,6 +114,56 @@ public sealed class OtpServiceTests
         Assert.Null(whatsApp.LastOtp);
     }
 
+    [Fact]
+    public async Task SendOtpAsync_InvalidPurpose_ReturnsFailure()
+    {
+        var store = new FakeOtpStore();
+        var whatsApp = new FakeWhatsAppService();
+        var service = CreateService(store, whatsApp);
+
+        var result = await service.SendOtpAsync(
+            new SendOtpRequest("9876543210", (OtpPurpose)999));
+
+        Assert.False(result.Success);
+        Assert.Equal("Invalid OTP purpose.", result.Message);
+        Assert.Empty(store.Values);
+        Assert.Null(whatsApp.LastOtp);
+    }
+
+    [Fact]
+    public async Task SendOtpAsync_WhenDeliveryFails_ClearsOtpAndCooldown()
+    {
+        var store = new FakeOtpStore();
+        var whatsApp = new FakeWhatsAppService
+        {
+            ExceptionToThrow = new OtpDeliveryException("delivery failed")
+        };
+        var service = CreateService(store, whatsApp);
+
+        await Assert.ThrowsAsync<OtpDeliveryException>(() =>
+            service.SendOtpAsync(
+                new SendOtpRequest("9876543210", OtpPurpose.PhoneVerification)));
+
+        Assert.Empty(store.Values);
+    }
+
+    [Fact]
+    public async Task VerifyOtpAsync_MissingOtp_ReturnsFailure()
+    {
+        var store = new FakeOtpStore();
+        var whatsApp = new FakeWhatsAppService();
+        var service = CreateService(store, whatsApp);
+
+        var result = await service.VerifyOtpAsync(
+            new VerifyOtpRequest(
+                "9876543210",
+                " ",
+                OtpPurpose.PhoneVerification));
+
+        Assert.False(result.Success);
+        Assert.Equal("Phone number and OTP are required.", result.Message);
+    }
+
     private static OtpService CreateService(
         FakeOtpStore store,
         FakeWhatsAppService whatsApp)
@@ -210,12 +261,18 @@ public sealed class OtpServiceTests
     {
         public string? LastPhoneNumber { get; private set; }
         public string? LastOtp { get; private set; }
+        public Exception? ExceptionToThrow { get; init; }
 
         public Task SendOtpMessageAsync(
             string phoneNumber,
             string otp,
             CancellationToken cancellationToken = default)
         {
+            if (ExceptionToThrow is not null)
+            {
+                throw ExceptionToThrow;
+            }
+
             LastPhoneNumber = phoneNumber;
             LastOtp = otp;
             return Task.CompletedTask;
