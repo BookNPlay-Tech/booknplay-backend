@@ -64,6 +64,7 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Auth:EnableDevToken", "true");
         var settings = new Dictionary<string, string>
         {
             ["ConnectionStrings:DefaultConnection"] = _connectionString,
@@ -106,5 +107,11 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
         {
             builder.ConfigureTestServices(_configureServices);
         }
+    }
+
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-BookNPlay", "1");
     }
 }

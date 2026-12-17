@@ -1,5 +1,11 @@
 
 using System.Threading.RateLimiting;
+using BookNPlay.API.Features.Authentication.Cookies;
+using BookNPlay.Application.Features.Authentication.Login;
+using BookNPlay.Application.Features.Authentication.Sessions;
+using BookNPlay.Infrastructure.Features.Authentication.Login;
+using BookNPlay.Infrastructure.Features.Authentication.Sessions;
+using Microsoft.AspNetCore.Identity;
 using BookNplay.Infrastructure.Database.Migrations;
 using BookNplay.Infrastructure.Features.Otp.Redis;
 using BookNplay.Infrastructure.Features.Otp.WhatsApp;
@@ -38,6 +44,13 @@ builder.Services.AddControllers(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAccounts, Accounts>();
+builder.Services.AddScoped<ILoginChallenges, RedisLoginChallenges>();
+builder.Services.AddScoped<ISessionStore, SessionStore>();
+builder.Services.AddScoped<IBrowserSession, BrowserSession>();
+builder.Services.AddScoped<IPasswordHasher<string>, PasswordHasher<string>>();
+builder.Services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210000);
 
 builder.Services.AddSignalR();
 
@@ -257,12 +270,30 @@ if (allowedOrigins.Length > 0)
 }
 
 app.UseRateLimiter();
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    var auth = request.Path.StartsWithSegments("/api/auth");
+    if (auth) context.Response.Headers.CacheControl = "no-store";
+    if ((auth || request.Cookies.ContainsKey(BrowserSession.Access)) &&
+        !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method))
+    {
+        var origin = request.Headers.Origin.ToString();
+        if (request.Headers["X-BookNPlay"] != "1" ||
+            (origin.Length > 0 && !allowedOrigins.Contains(origin) && origin != $"{request.Scheme}://{request.Host}"))
+        {
+            context.Response.StatusCode = 403;
+            return;
+        }
+    }
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
 
 
 app.MapControllers();
-app.MapJwtAuthEndpoints(app.Environment);
+app.MapJwtAuthEndpoints(app.Environment, app.Configuration.GetValue<bool>("Auth:EnableDevToken"));
 app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

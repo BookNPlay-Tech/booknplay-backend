@@ -1,6 +1,7 @@
 using BookNPlay.Application.Features.Authentication.Google.DTOs;
 using BookNPlay.Application.Features.Authentication.Google.Interfaces;
-using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
+using BookNPlay.Application.Features.Authentication.Login;
+using System.ComponentModel.DataAnnotations;
 using BookNPlay.Domain.Enums.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,25 +14,25 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IGoogleTokenValidator _googleTokenValidator;
     private readonly IGoogleUserProvisioner _googleUserProvisioner;
-    private readonly IJwtTokenService _jwtTokenService;
+    private readonly IBrowserSession _session;
 
     public AuthController(
         IGoogleTokenValidator googleTokenValidator,
         IGoogleUserProvisioner googleUserProvisioner,
-        IJwtTokenService jwtTokenService)
+        IBrowserSession session)
     {
         _googleTokenValidator = googleTokenValidator;
         _googleUserProvisioner = googleUserProvisioner;
-        _jwtTokenService = jwtTokenService;
+        _session = session;
     }
 
     [HttpPost("google")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(GoogleLoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Profile), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<GoogleLoginResponse>> GoogleLogin(
+    public async Task<ActionResult<Profile>> GoogleLogin(
         [FromBody] GoogleLoginRequest request,
         CancellationToken cancellationToken)
     {
@@ -55,18 +56,34 @@ public sealed class AuthController : ControllerBase
                 new { message = "Account is not active." });
         }
 
-        var accessToken = _jwtTokenService.CreateAccessToken(
-            login.UserId,
-            login.RoleCode,
-            login.Email);
+        var profile = await _session.Start(login.UserId);
+        return profile == null ? Unauthorized() : Ok(profile);
+    }
 
-        return Ok(new GoogleLoginResponse(
-            accessToken.Token,
-            accessToken.ExpiresAt,
-            login.UserId,
-            login.FullName,
-            login.Email,
-            login.RoleCode,
-            login.IsNewUser));
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh() => await _session.Refresh() is { } user ? Ok(user) : Unauthorized();
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        await _session.Logout();
+        return NoContent();
+    }
+
+    [Authorize, HttpPost("logout-all")]
+    public async Task<IActionResult> LogoutAll()
+    {
+        await _session.Logout(Guid.Parse(User.FindFirst("sub")!.Value));
+        return NoContent();
+    }
+
+    public record ProfileInput([Required, StringLength(100)] string FullName, [Required, StringLength(100)] string City);
+
+    [Authorize, HttpPut("profile")]
+    public async Task<IActionResult> Update(ProfileInput input, [FromServices] IAccounts accounts)
+    {
+        var id = Guid.Parse(User.FindFirst("sub")!.Value);
+        await accounts.Update(id, input.FullName.Trim(), input.City.Trim());
+        return Ok(await accounts.Read(id));
     }
 }

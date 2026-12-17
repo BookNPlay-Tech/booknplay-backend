@@ -24,7 +24,7 @@ public sealed class PasswordController(IAccounts accounts, ILoginChallenges chal
         [Required, StringLength(100)] string FullName, [Required, StringLength(100)] string City);
     public record Credentials([Required, RegularExpression(Handle)] string Username,
         [Required, StringLength(128)] string Password);
-    public record Challenge([Required, RegularExpression("^[A-F0-9]{64}$")] string ChallengeId,
+    public record ChallengeInput([Required, RegularExpression("^[A-F0-9]{64}$")] string ChallengeId,
         [Required, RegularExpression(Phone)] string PhoneNumber, string? Otp = null);
 
     [HttpPost("register")]
@@ -51,7 +51,7 @@ public sealed class PasswordController(IAccounts accounts, ILoginChallenges chal
     }
 
     [HttpPost("otp/send"), HttpPost("otp/resend")]
-    public async Task<IActionResult> Send(Challenge input, CancellationToken ct)
+    public async Task<IActionResult> Send(ChallengeInput input, CancellationToken ct)
     {
         var pending = await challenges.Read(input.ChallengeId);
         if (pending == null || pending.PhoneNumber != input.PhoneNumber) return InvalidChallenge();
@@ -67,7 +67,7 @@ public sealed class PasswordController(IAccounts accounts, ILoginChallenges chal
     }
 
     [HttpPost("otp/verify")]
-    public async Task<IActionResult> Verify(Challenge input, CancellationToken ct)
+    public async Task<IActionResult> Verify(ChallengeInput input, CancellationToken ct)
     {
         var pending = await challenges.Read(input.ChallengeId);
         if (pending == null || pending.PhoneNumber != input.PhoneNumber || input.Otp?.Length != settings.Value.Length)
