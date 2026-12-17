@@ -8,19 +8,19 @@
 ## Goal
 Deliver a small, safe backend foundation slice:
 1. Global exception handling (consistent API errors + correlation/trace ID) ✅
-2. Handler setup foundation (basic structure on top of existing handler tables/entities) ⏳ (next, after team confirms endpoint/DTO contract)
+2. Handler setup foundation (basic structure on top of existing handler tables/entities) ✅
 
 ## Already exists in repo (do not recreate)
 - Handler migration: `database/migrations/002_create_owner_handler_management.sql`
 - Handler entities: `src/BookNPlay.Domain/Entities/Handlers/*`
 - FluentValidation filter exists: `src/BookNPlay.API/Filters/FluentValidationFilter.cs`
 
-## Week 1 progress (completed / remaining)
+## Week 1 progress (completed)
 - **Day 1:** Setup branch, understood code, confirmed scope. ✅
 - **Day 2:** Added global exception handling middleware + custom exceptions + minimal `Program.cs` wiring. ✅
-- **Day 3:** Handler DTOs/validators/interfaces/service skeleton. ⏳ Pending team API/DTO contract.
-- **Day 4:** Handler repository + controller minimal endpoints. ⏳ Pending team API/DTO contract.
-- **Day 5:** Build/test/cleanup/PR. ✅ (exception-handling slice built and unit-tested)
+- **Day 3:** Added handler DTOs/validators/interfaces/service skeleton. ✅
+- **Day 4:** Added handler repository (Dapper/Npgsql) + controller minimal endpoints. ✅
+- **Day 5:** Build/test/cleanup/PR-ready. ✅ (exception handling + handler setup built and unit-tested)
 
 ## Exception handling scope (completed)
 - `NotFoundException` -> 404
