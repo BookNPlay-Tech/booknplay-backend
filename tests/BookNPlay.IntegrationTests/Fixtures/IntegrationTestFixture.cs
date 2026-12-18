@@ -23,13 +23,17 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
 
     public TestApiFactory CreateFactory(
         Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? configureServices = null,
-        string environment = "Development")
+        string environment = "Development",
+        string otpDeliveryProvider = "WhatsApp",
+        bool includeWhatsAppCredentials = true)
     {
         return new TestApiFactory(
             ConnectionString,
             RedisConnectionString,
             environment,
-            configureServices);
+            configureServices,
+            otpDeliveryProvider,
+            includeWhatsAppCredentials);
     }
 
     public async Task InitializeAsync()

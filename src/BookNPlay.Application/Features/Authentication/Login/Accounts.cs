@@ -22,6 +22,7 @@ public interface ILoginChallenges
     Task<string> Start(string phone, Guid? userId, Registration? registration);
     Task<LoginChallenge?> Read(string id);
     Task<bool> Consume(string id);
-    Task<bool> AllowSend(string phone, int cooldown);
+    Task<string?> ReserveSend(string phone, int cooldown);
+    Task<bool> ReleaseSend(string phone, string reservation);
     Task<bool> AllowAttempt(string id, int limit);
 }

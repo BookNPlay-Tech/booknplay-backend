@@ -21,8 +21,8 @@ public sealed class OtpVerifyEndpointTests : IDisposable
     {
         _factory = fixture.CreateFactory(services =>
         {
-            services.RemoveAll<IWhatsAppService>();
-            services.AddSingleton<IWhatsAppService>(_whatsApp);
+            services.RemoveAll<IOtpDeliveryService>();
+            services.AddSingleton<IOtpDeliveryService>(_whatsApp);
         });
     }
 

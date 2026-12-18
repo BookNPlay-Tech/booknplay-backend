@@ -2,7 +2,7 @@ using BookNPlay.Application.Features.Otp.Interfaces;
 
 namespace BookNPlay.IntegrationTests.Fakes;
 
-public sealed class FakeWhatsAppService : IWhatsAppService
+public sealed class FakeWhatsAppService : IOtpDeliveryService
 {
     public string? LastPhoneNumber { get; private set; }
     public string? LastOtp { get; private set; }

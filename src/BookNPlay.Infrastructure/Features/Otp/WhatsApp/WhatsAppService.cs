@@ -10,7 +10,7 @@ using System.Text.Json;
 
 namespace BookNplay.Infrastructure.Features.Otp.WhatsApp
 {
-    public sealed class WhatsAppService : IWhatsAppService
+    public sealed class WhatsAppService : IOtpDeliveryService
     {
         private readonly HttpClient _httpClient;
         private readonly WhatsAppSettings _settings;
