@@ -1,4 +1,6 @@
 using System.Text;
+using BookNPlay.API.Features.Authentication.Cookies;
+using BookNPlay.Application.Features.Authentication.Sessions;
 using BookNPlay.Application.Features.Authentication.Jwt.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -46,7 +48,20 @@ public static class JwtAuthenticationExtensions
                             context.Token = accessToken;
                         }
 
+                        if (context.Token == null && !context.Request.Headers.ContainsKey("Authorization"))
+                            context.Token = context.Request.Cookies[BrowserSession.Access];
                         return Task.CompletedTask;
+                    },
+                    OnTokenValidated = async context =>
+                    {
+                        var token = ((Microsoft.IdentityModel.JsonWebTokens.JsonWebToken)context.SecurityToken).EncodedToken;
+                        if (configuration.GetValue<bool>("Auth:EnableDevToken") &&
+                            context.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment() &&
+                            context.Request.Headers.ContainsKey("Authorization")) return;
+                        var sessions = context.HttpContext.RequestServices.GetRequiredService<ISessionStore>();
+                        if (!Guid.TryParse(context.Principal?.FindFirst("sub")?.Value, out var id) ||
+                            !await sessions.Active(BrowserSession.Hash(token), id, context.Principal!.FindFirst("role")!.Value))
+                            context.Fail("Session no longer active.");
                     }
                 };
                 options.MapInboundClaims = false;

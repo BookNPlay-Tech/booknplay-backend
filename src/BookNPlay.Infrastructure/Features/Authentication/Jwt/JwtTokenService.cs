@@ -18,9 +18,14 @@ public sealed class JwtTokenService : IJwtTokenService
         _settings = options.Value;
     }
 
-    public AccessToken CreateAccessToken(Guid userId, string roleCode, string? email = null)
+    public AccessToken CreateAccessToken(
+        Guid userId,
+        string roleCode,
+        string? email = null,
+        DateTimeOffset? authenticatedAt = null)
     {
         var issuedAt = DateTimeOffset.UtcNow;
+        var authTime = authenticatedAt ?? issuedAt;
         var expiresAt = issuedAt.AddMinutes(_settings.AccessTokenMinutes);
 
         var claims = new List<Claim>
@@ -31,6 +36,10 @@ public sealed class JwtTokenService : IJwtTokenService
             new(
                 JwtRegisteredClaimNames.Iat,
                 issuedAt.ToUnixTimeSeconds().ToString(),
+                ClaimValueTypes.Integer64),
+            new(
+                "auth_time",
+                authTime.ToUnixTimeSeconds().ToString(),
                 ClaimValueTypes.Integer64)
         };
 

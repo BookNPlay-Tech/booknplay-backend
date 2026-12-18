@@ -91,28 +91,31 @@ public sealed class GoogleUserProvisioner : IGoogleUserProvisioner
 
             if (existing is not null)
             {
-                if (!existing.IsDeleted)
+                var mapped = GoogleUserMapper.Map(existing, isNewUser: false);
+                if (mapped.AccountStatus != AccountStatus.Active)
                 {
-                    await GoogleUserRepository.LinkExternalLoginAsync(
-                        connection,
-                        transaction,
-                        existing.UserId,
-                        provider,
-                        subject,
-                        providerEmail,
-                        cancellationToken);
-
-                    await GoogleUserRepository.TouchUserAsync(
-                        connection,
-                        transaction,
-                        existing.UserId,
-                        pictureUrl,
-                        cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    return mapped;
                 }
+
+                var challenge = GoogleLinkChallenges.CreateToken();
+                await GoogleUserRepository.CreateLinkChallengeAsync(
+                    connection,
+                    transaction,
+                    existing.UserId,
+                    provider,
+                    subject,
+                    providerEmail,
+                    GoogleLinkChallenges.Hash(challenge),
+                    cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);
 
-                return GoogleUserMapper.Map(existing, isNewUser: false);
+                return mapped with
+                {
+                    LinkRequired = true,
+                    LinkChallengeId = challenge
+                };
             }
         }
 
@@ -139,13 +142,13 @@ public sealed class GoogleUserProvisioner : IGoogleUserProvisioner
             userId,
             cancellationToken);
 
-        await GoogleUserRepository.LinkExternalLoginAsync(
+        await GoogleUserRepository.CreateAuthProviderAsync(
             connection,
             transaction,
             userId,
             provider,
             subject,
-            providerEmail,
+            null,
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);

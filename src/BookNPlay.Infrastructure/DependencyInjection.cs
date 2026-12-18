@@ -32,6 +32,7 @@ namespace BookNPlay.Infrastructure
             services.Configure<GoogleSettings>(configuration.GetSection(GoogleSettings.SectionName));
             services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
             services.AddScoped<IGoogleUserProvisioner, GoogleUserProvisioner>();
+            services.AddScoped<IGoogleAccountLinker, GoogleAccountLinker>();
 
             services.AddScoped<IHandlerRepository, HandlerRepository>();
 

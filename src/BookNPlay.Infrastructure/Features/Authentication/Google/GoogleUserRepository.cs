@@ -21,11 +21,11 @@ internal static class GoogleUserRepository
                    r.code AS RoleCode,
                    u.account_status AS AccountStatus,
                    u.deleted_at IS NOT NULL AS IsDeleted
-            FROM external_logins el
-            INNER JOIN users u ON u.id = el.user_id
+            FROM user_auth_providers uap
+            INNER JOIN users u ON u.id = uap.user_id
             INNER JOIN roles r ON r.id = u.role_id
-            WHERE el.provider = @Provider
-              AND el.provider_subject = @ProviderSubject
+            WHERE uap.provider = @Provider
+              AND uap.provider_user_id = @ProviderSubject
             LIMIT 1;
             """;
 
@@ -37,6 +37,34 @@ internal static class GoogleUserRepository
 
         return await connection.QuerySingleOrDefaultAsync<GoogleUserRecord>(
             command);
+    }
+
+    public static async Task<GoogleUserRecord?> FindByUserIdAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT u.id AS UserId,
+                   u.full_name AS FullName,
+                   u.email AS Email,
+                   r.code AS RoleCode,
+                   u.account_status AS AccountStatus,
+                   u.deleted_at IS NOT NULL AS IsDeleted
+            FROM users u
+            INNER JOIN roles r ON r.id = u.role_id
+            WHERE u.id = @UserId
+            LIMIT 1;
+            """;
+
+        var command = new CommandDefinition(
+            sql,
+            new { UserId = userId },
+            transaction,
+            cancellationToken: cancellationToken);
+
+        return await connection.QuerySingleOrDefaultAsync<GoogleUserRecord>(command);
     }
 
     public static async Task<GoogleUserRecord?> FindByNormalizedEmailAsync(
@@ -161,27 +189,27 @@ internal static class GoogleUserRepository
         await connection.ExecuteAsync(command);
     }
 
-    public static async Task LinkExternalLoginAsync(
+    public static async Task CreateAuthProviderAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid userId,
         string provider,
-        string subject,
-        string? providerEmail,
+        string? providerUserId,
+        string? passwordHash,
         CancellationToken cancellationToken)
     {
         const string sql = """
-            INSERT INTO external_logins (
+            INSERT INTO user_auth_providers (
                 user_id,
                 provider,
-                provider_subject,
-                provider_email,
+                provider_user_id,
+                password_hash,
                 created_at)
             VALUES (
                 @UserId,
                 @Provider,
-                @ProviderSubject,
-                @ProviderEmail,
+                @ProviderUserId,
+                @PasswordHash,
                 NOW());
             """;
 
@@ -191,13 +219,110 @@ internal static class GoogleUserRepository
             {
                 UserId = userId,
                 Provider = provider,
-                ProviderSubject = subject,
-                ProviderEmail = providerEmail
+                ProviderUserId = providerUserId,
+                PasswordHash = passwordHash
             },
             transaction,
             cancellationToken: cancellationToken);
 
         await connection.ExecuteAsync(command);
+    }
+
+    public static async Task CreateLinkChallengeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid userId,
+        string provider,
+        string providerUserId,
+        string? providerEmail,
+        string challengeHash,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            INSERT INTO account_link_challenges (
+                user_id,
+                provider,
+                provider_user_id,
+                provider_email,
+                challenge_hash,
+                expires_at,
+                created_at)
+            VALUES (
+                @UserId,
+                @Provider,
+                @ProviderUserId,
+                @ProviderEmail,
+                @ChallengeHash,
+                NOW() + make_interval(mins => @ExpiryMinutes),
+                NOW());
+            """;
+
+        var command = new CommandDefinition(
+            sql,
+            new
+            {
+                UserId = userId,
+                Provider = provider,
+                ProviderUserId = providerUserId,
+                ProviderEmail = providerEmail,
+                ChallengeHash = challengeHash,
+                ExpiryMinutes = GoogleLinkChallenges.ExpiryMinutes
+            },
+            transaction,
+            cancellationToken: cancellationToken);
+
+        await connection.ExecuteAsync(command);
+    }
+
+    public static async Task<GoogleLinkChallengeRecord?> FindLinkChallengeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string challengeHash,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT id AS Id,
+                   user_id AS UserId,
+                   provider AS Provider,
+                   provider_user_id AS ProviderUserId,
+                   provider_email AS ProviderEmail,
+                   expires_at <= NOW() AS IsExpired,
+                   consumed_at IS NOT NULL AS IsConsumed
+            FROM account_link_challenges
+            WHERE challenge_hash = @ChallengeHash
+            FOR UPDATE;
+            """;
+
+        var command = new CommandDefinition(
+            sql,
+            new { ChallengeHash = challengeHash },
+            transaction,
+            cancellationToken: cancellationToken);
+
+        return await connection.QuerySingleOrDefaultAsync<GoogleLinkChallengeRecord>(command);
+    }
+
+    public static async Task<bool> ConsumeLinkChallengeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid challengeId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            UPDATE account_link_challenges
+            SET consumed_at = NOW()
+            WHERE id = @ChallengeId
+              AND consumed_at IS NULL
+              AND expires_at > NOW();
+            """;
+
+        var command = new CommandDefinition(
+            sql,
+            new { ChallengeId = challengeId },
+            transaction,
+            cancellationToken: cancellationToken);
+
+        return await connection.ExecuteAsync(command) == 1;
     }
 
     public static async Task TouchUserAsync(
