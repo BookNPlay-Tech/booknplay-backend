@@ -6,11 +6,24 @@ namespace BookNPlay.Infrastructure.Features.Authentication.Sessions;
 
 public sealed class SessionStore(IDbConnectionFactory factory) : ISessionStore
 {
-    public async Task<Guid?> Owner(string refresh)
+    public async Task<RefreshSession?> Find(string refresh)
     {
         await using var db = await factory.CreateConnectionAsync();
-        return await db.QuerySingleOrDefaultAsync<Guid?>(
-            "SELECT user_id FROM refresh_tokens WHERE token_hash=@refresh AND expires_at>now()", new { refresh });
+        var row = await db.QuerySingleOrDefaultAsync<RefreshSessionRow>("""
+            SELECT s.user_id AS UserId,
+                   COALESCE(
+                       (SELECT MIN(f.created_at)
+                        FROM refresh_tokens f
+                        WHERE f.family_id = s.family_id),
+                       s.created_at) AS AuthenticatedAt
+            FROM refresh_tokens s
+            WHERE s.token_hash=@refresh AND s.expires_at>now()
+            """, new { refresh });
+        return row == null
+            ? null
+            : new RefreshSession(
+                row.UserId,
+                new DateTimeOffset(DateTime.SpecifyKind(row.AuthenticatedAt, DateTimeKind.Utc)));
     }
 
     public async Task<bool> Active(string access, Guid userId, string role)
@@ -64,5 +77,11 @@ public sealed class SessionStore(IDbConnectionFactory factory) : ISessionStore
             UPDATE refresh_tokens SET revoked_at=now() WHERE revoked_at IS NULL AND
             (user_id=@allForUser OR token_hash=@refresh OR access_hash=@access)
             """, new { refresh, access, allForUser });
+    }
+
+    private sealed class RefreshSessionRow
+    {
+        public Guid UserId { get; set; }
+        public DateTime AuthenticatedAt { get; set; }
     }
 }

@@ -1,4 +1,3 @@
-
 using System.Threading.RateLimiting;
 using BookNPlay.API.Features.Authentication.Cookies;
 using BookNPlay.Application.Features.Authentication.Login;
@@ -19,7 +18,6 @@ using BookNPlay.Application.Features.Otp.Interfaces;
 using BookNPlay.Application.Features.Otp.Services;
 using BookNPlay.Infrastructure;
 using BookNPlay.Infrastructure.Database;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using StackExchange.Redis;

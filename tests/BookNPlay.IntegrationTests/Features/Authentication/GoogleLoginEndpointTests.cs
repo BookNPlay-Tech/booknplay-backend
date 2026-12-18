@@ -82,6 +82,33 @@ public sealed class GoogleLoginEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task GoogleLogin_ExistingEmailWithoutProvider_ReturnsLinkRequiredConflict()
+    {
+        var googleUser = CreateGoogleUser();
+        _validator.User = googleUser;
+        _provisioner.Result = new GoogleLoginResult(
+            Guid.NewGuid(),
+            "Existing Player",
+            googleUser.Email,
+            "PLAYER",
+            AccountStatus.Active,
+            IsNewUser: false,
+            LinkRequired: true,
+            LinkChallengeId: "challenge-id");
+        var client = _factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/auth/google",
+            new GoogleLoginRequest { IdToken = "valid-token" });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        var body = await response.Content.ReadFromJsonAsync<LinkRequiredResponse>();
+        Assert.Equal("google_link_required", body?.Code);
+        Assert.Equal("challenge-id", body?.ChallengeId);
+    }
+
+    [Fact]
     public async Task GoogleLogin_Success_SetsCookiesAndReturnsProfile()
     {
         var googleUser = CreateGoogleUser();
@@ -131,4 +158,5 @@ public sealed class GoogleLoginEndpointTests : IDisposable
     }
 
     private sealed record MessageResponse(string? Message);
+    private sealed record LinkRequiredResponse(string? Code, string? ChallengeId, string? Message);
 }

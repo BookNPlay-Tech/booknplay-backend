@@ -30,8 +30,27 @@ public sealed class JwtTokenServiceTests
         Assert.Equal("PLAYER", token.Claims.Single(c => c.Type == "role").Value);
         Assert.Equal("player@example.com", token.Claims.Single(c => c.Type == JwtRegisteredClaimNames.Email).Value);
         Assert.False(string.IsNullOrWhiteSpace(token.Claims.Single(c => c.Type == JwtRegisteredClaimNames.Jti).Value));
+        Assert.True(long.Parse(token.Claims.Single(c => c.Type == "auth_time").Value) >= before.ToUnixTimeSeconds());
         Assert.True(token.ValidTo > before.UtcDateTime);
         Assert.True(accessToken.ExpiresAt > before);
+    }
+
+    [Fact]
+    public void CreateAccessToken_WithAuthenticatedAt_PreservesOriginalAuthTime()
+    {
+        var service = CreateService();
+        var authenticatedAt = DateTimeOffset.UtcNow.AddMinutes(-30);
+
+        var accessToken = service.CreateAccessToken(
+            Guid.NewGuid(),
+            "PLAYER",
+            authenticatedAt: authenticatedAt);
+
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(accessToken.Token);
+
+        Assert.Equal(
+            authenticatedAt.ToUnixTimeSeconds(),
+            long.Parse(token.Claims.Single(c => c.Type == "auth_time").Value));
     }
 
     [Fact]

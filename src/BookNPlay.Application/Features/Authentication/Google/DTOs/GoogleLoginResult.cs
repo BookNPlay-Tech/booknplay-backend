@@ -8,4 +8,6 @@ public sealed record GoogleLoginResult(
     string? Email,
     string RoleCode,
     AccountStatus AccountStatus,
-    bool IsNewUser);
+    bool IsNewUser,
+    bool LinkRequired = false,
+    string? LinkChallengeId = null);

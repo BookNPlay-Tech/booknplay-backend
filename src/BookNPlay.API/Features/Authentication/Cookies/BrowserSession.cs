@@ -20,20 +20,20 @@ public sealed class BrowserSession(IHttpContextAccessor accessor, IWebHostEnviro
         Secure = !env.IsDevelopment() || Http.Request.IsHttps, Expires = expiry
     };
 
-    public Task<Profile?> Start(Guid userId) => Issue(userId, null);
+    public Task<Profile?> Start(Guid userId) => Issue(userId, null, DateTimeOffset.UtcNow);
 
     public async Task<Profile?> Refresh()
     {
         var previous = CookieHash(RefreshName);
-        if (previous == null || await store.Owner(previous) is not Guid userId) return null;
-        return await Issue(userId, previous);
+        if (previous == null || await store.Find(previous) is not { } session) return null;
+        return await Issue(session.UserId, previous, session.AuthenticatedAt);
     }
 
-    private async Task<Profile?> Issue(Guid userId, string? previous)
+    private async Task<Profile?> Issue(Guid userId, string? previous, DateTimeOffset authenticatedAt)
     {
         var profile = await accounts.Read(userId);
         if (profile == null) return null;
-        var access = jwt.CreateAccessToken(userId, profile.RoleCode, profile.Email);
+        var access = jwt.CreateAccessToken(userId, profile.RoleCode, profile.Email, authenticatedAt);
         var refresh = Convert.ToHexString(RandomNumberGenerator.GetBytes(48));
         if (!await store.Save(userId, Hash(access.Token), Hash(refresh), previous)) return null;
         Http.Response.Cookies.Append(Access, access.Token, Options("/", access.ExpiresAt));

@@ -26,6 +26,9 @@ public sealed class Accounts(IDbConnectionFactory factory) : IAccounts
                         city, phone_number, phone_verified_at, country_code, last_login_at)
                     VALUES ((SELECT id FROM roles WHERE code='PLAYER'), @Username, upper(@Username),
                         @PasswordHash, @FullName, @City, @PhoneNumber, now(), 'IN', now()) RETURNING id
+                ), provider AS (
+                    INSERT INTO user_auth_providers(user_id, provider, provider_user_id, password_hash, created_at)
+                    SELECT id, 'Local', NULL, @PasswordHash, now() FROM player
                 )
                 INSERT INTO user_profiles(user_id, preferred_city) SELECT id, @City FROM player RETURNING user_id
                 """, registration);
@@ -37,9 +40,12 @@ public sealed class Accounts(IDbConnectionFactory factory) : IAccounts
     {
         await using var db = await factory.CreateConnectionAsync();
         return await db.QuerySingleOrDefaultAsync<PasswordAccount>("""
-            SELECT id AS UserId, phone_number AS PhoneNumber, password_hash AS PasswordHash FROM users
-            WHERE normalized_user_name=@name AND password_hash IS NOT NULL AND phone_verified_at IS NOT NULL
-              AND phone_number IS NOT NULL AND account_status='Active' AND deleted_at IS NULL
+            SELECT u.id AS UserId, u.phone_number AS PhoneNumber, uap.password_hash AS PasswordHash
+            FROM users u
+            JOIN user_auth_providers uap ON uap.user_id = u.id AND uap.provider = 'Local'
+            WHERE u.normalized_user_name=@name AND uap.password_hash IS NOT NULL
+              AND u.phone_verified_at IS NOT NULL
+              AND u.phone_number IS NOT NULL AND u.account_status='Active' AND u.deleted_at IS NULL
             """, new { name = username.ToUpperInvariant() });
     }
 

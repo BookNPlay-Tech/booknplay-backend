@@ -12,6 +12,30 @@ namespace BookNPlay.IntegrationTests.Features.Authentication;
 public sealed class CookieFlowTests(IntegrationTestFixture fixture)
 {
     [Fact]
+    public async Task RegistrationValidatesFieldsBeforeCreatingChallenge()
+    {
+        using var factory = fixture.CreateFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            username = "ab",
+            password = "short",
+            fullName = " ",
+            city = "K",
+            phoneNumber = "12345"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Username", body);
+        Assert.Contains("Password", body);
+        Assert.Contains("FullName", body);
+        Assert.Contains("City", body);
+        Assert.Contains("PhoneNumber", body);
+    }
+
+    [Fact]
     public async Task AccountRequiresBoundOtpAndRotatedCookiesAreSingleUse()
     {
         var delivery = new FakeWhatsAppService();
