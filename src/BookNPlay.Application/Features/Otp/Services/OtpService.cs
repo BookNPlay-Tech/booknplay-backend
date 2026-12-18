@@ -10,16 +10,16 @@ namespace BookNPlay.Application.Features.Otp.Services
     public sealed class OtpService : IOtpService
     {
         private readonly IOtpStore _otpStore;
-        private readonly IWhatsAppService _whatsAppService;
+        private readonly IOtpDeliveryService _deliveryService;
         private readonly OtpSettings _settings;
 
         public OtpService(
             IOtpStore otpStore,
-            IWhatsAppService whatsAppService,
+            IOtpDeliveryService deliveryService,
             IOptions<OtpSettings> settings)
         {
             _otpStore = otpStore;
-            _whatsAppService = whatsAppService;
+            _deliveryService = deliveryService;
             _settings = settings.Value;
         }
 
@@ -91,7 +91,7 @@ namespace BookNPlay.Application.Features.Otp.Services
 
             try
             {
-                await _whatsAppService.SendOtpMessageAsync(
+                await _deliveryService.SendOtpMessageAsync(
                     phoneNumber,
                     otp,
                     cancellationToken);

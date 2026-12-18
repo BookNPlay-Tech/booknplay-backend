@@ -1,8 +1,11 @@
+using BookNPlay.API.Extensions;
+
 var builder = WebApplication.CreateBuilder(args);
 builder.AddBookNPlayServices();
 
 var app = builder.Build();
 
+if (app.RunMigrationCommand(args))
 {
     return;
 }

@@ -16,17 +16,23 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
     private readonly string _redisConnectionString;
     private readonly string _environment;
     private readonly Action<IServiceCollection>? _configureServices;
+    private readonly string _otpDeliveryProvider;
+    private readonly bool _includeWhatsAppCredentials;
 
     public TestApiFactory(
         string connectionString,
         string redisConnectionString,
         string environment = "Development",
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        string otpDeliveryProvider = "WhatsApp",
+        bool includeWhatsAppCredentials = true)
     {
         _connectionString = connectionString;
         _redisConnectionString = redisConnectionString;
         _environment = environment;
         _configureServices = configureServices;
+        _otpDeliveryProvider = otpDeliveryProvider;
+        _includeWhatsAppCredentials = includeWhatsAppCredentials;
 
         ApplyEnvironmentSettings();
     }
@@ -46,11 +52,12 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
             ["Otp__ResendCooldownInSeconds"] = "60",
             ["Otp__MaxVerificationAttempts"] = "5",
             ["Otp__HashingKey"] = TestOtpHashingKey,
+            ["OtpDelivery__Provider"] = _otpDeliveryProvider,
             ["WhatsApp__BaseUrl"] = "https://graph.facebook.com",
             ["WhatsApp__ApiVersion"] = "v23.0",
-            ["WhatsApp__PhoneNumberId"] = "123456789",
-            ["WhatsApp__AccessToken"] = "test-token",
-            ["WhatsApp__TemplateName"] = "otp_template",
+            ["WhatsApp__PhoneNumberId"] = _includeWhatsAppCredentials ? "123456789" : "",
+            ["WhatsApp__AccessToken"] = _includeWhatsAppCredentials ? "test-token" : "",
+            ["WhatsApp__TemplateName"] = _includeWhatsAppCredentials ? "otp_template" : "",
             ["WhatsApp__LanguageCode"] = "en",
             ["Google__ClientIds__0"] = "test-client-id",
             ["Cors__AllowedOrigins__0"] = "http://localhost:5173"
@@ -78,11 +85,12 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
             ["Otp:ResendCooldownInSeconds"] = "60",
             ["Otp:MaxVerificationAttempts"] = "5",
             ["Otp:HashingKey"] = TestOtpHashingKey,
+            ["OtpDelivery:Provider"] = _otpDeliveryProvider,
             ["WhatsApp:BaseUrl"] = "https://graph.facebook.com",
             ["WhatsApp:ApiVersion"] = "v23.0",
-            ["WhatsApp:PhoneNumberId"] = "123456789",
-            ["WhatsApp:AccessToken"] = "test-token",
-            ["WhatsApp:TemplateName"] = "otp_template",
+            ["WhatsApp:PhoneNumberId"] = _includeWhatsAppCredentials ? "123456789" : "",
+            ["WhatsApp:AccessToken"] = _includeWhatsAppCredentials ? "test-token" : "",
+            ["WhatsApp:TemplateName"] = _includeWhatsAppCredentials ? "otp_template" : "",
             ["WhatsApp:LanguageCode"] = "en",
             ["Google:ClientIds:0"] = "test-client-id",
             ["Cors:AllowedOrigins:0"] = "http://localhost:5173"

@@ -23,6 +23,11 @@ public sealed class OtpServiceTests
         Assert.True(sendResult.Success);
         Assert.Equal("919876543210", whatsApp.LastPhoneNumber);
         Assert.NotNull(whatsApp.LastOtp);
+        Assert.Contains(store.Values, entry =>
+            entry.Key.StartsWith("booknplay:otp:") &&
+            !entry.Key.StartsWith("booknplay:otp:cooldown:") &&
+            entry.Value.Value.Length == 64 &&
+            entry.Value.Value != whatsApp.LastOtp);
 
         var verifyResult = await service.VerifyOtpAsync(
             new VerifyOtpRequest(
@@ -257,7 +262,7 @@ public sealed class OtpServiceTests
         }
     }
 
-    private sealed class FakeWhatsAppService : IWhatsAppService
+    private sealed class FakeWhatsAppService : IOtpDeliveryService
     {
         public string? LastPhoneNumber { get; private set; }
         public string? LastOtp { get; private set; }
