@@ -8,7 +8,53 @@ using BookNPlay.Infrastructure.Database;
 using BookNplay.Infrastructure.Database.Migrations;
 using Microsoft.OpenApi;
 
+LoadDotEnv();
+
 var builder = WebApplication.CreateBuilder(args);
+
+static void LoadDotEnv()
+{
+    var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+    while (dir is not null && !File.Exists(Path.Combine(dir.FullName, ".env")))
+    {
+        dir = dir.Parent;
+    }
+
+    if (dir is null)
+    {
+        return;
+    }
+
+    foreach (var rawLine in File.ReadAllLines(Path.Combine(dir.FullName, ".env")))
+    {
+        var line = rawLine.Trim();
+        if (line.Length == 0 || line.StartsWith('#'))
+        {
+            continue;
+        }
+
+        var separatorIndex = line.IndexOf('=');
+        if (separatorIndex <= 0)
+        {
+            continue;
+        }
+
+        var key = line[..separatorIndex].Trim();
+        var value = line[(separatorIndex + 1)..].Trim();
+
+        if (value.Length >= 2 &&
+            ((value.StartsWith('"') && value.EndsWith('"')) ||
+             (value.StartsWith('\'') && value.EndsWith('\''))))
+        {
+            value = value[1..^1];
+        }
+
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+        {
+            Environment.SetEnvironmentVariable(key, value);
+        }
+    }
+}
 
 // PostgreSQL connection
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
