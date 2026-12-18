@@ -1,6 +1,7 @@
 using BookNplay.Infrastructure.Database.Migrations;
 using BookNplay.Infrastructure.Features.Otp.WhatsApp;
 using BookNPlay.API.Features.Authentication.Endpoints;
+using BookNPlay.API.Middlewares;
 using BookNPlay.API.Features.Authentication.Extensions;
 using BookNPlay.API.Filters;
 using BookNPlay.API.Hubs;
@@ -91,7 +92,18 @@ builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>(
 
 var app = builder.Build();
 
+<<<<<<< HEAD
 // ... keep your --preview-migrations, --migrate and /api/database/health blocks unchanged ...
+=======
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
+// Preview database migrations
+if (args.Contains("--preview-migrations"))
+{
+    using var scope = app.Services.CreateScope();
+    var runner = scope.ServiceProvider
+        .GetRequiredService<DatabaseMigrationRunner>();
+>>>>>>> origin/develop
 
 // HTTP request pipeline
 if (app.Environment.IsDevelopment())
