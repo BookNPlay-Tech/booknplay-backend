@@ -1,3 +1,4 @@
+
 using BookNplay.Infrastructure.Database.Migrations;
 using BookNplay.Infrastructure.Features.Otp.WhatsApp;
 using BookNPlay.API.Features.Authentication.Endpoints;
@@ -31,33 +32,32 @@ builder.Services.AddControllers(options =>
 {
     options.Filters.Add<FluentValidationFilter>();
 });
-builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
 builder.Services.AddSignalR();
+
+builder.Services.AddEndpointsApiExplorer();
 builder.Services.Configure<OtpSettings>(builder.Configuration.GetSection("Otp"));
 
 // Redis connection
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 {
-    var redisConnectionString = builder.Configuration
+    var connectionString = builder.Configuration
         .GetSection("Redis")["ConnectionString"]
         ?? throw new InvalidOperationException(
             "Redis connection string is missing.");
 
-    return ConnectionMultiplexer.Connect(redisConnectionString);
+    return ConnectionMultiplexer.Connect(connectionString);
 });
 
-// Swagger (single registration)
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "BookNPlay API",
-        Version = "v1",
-        Description = "API documentation for the BookNPlay sports booking platform."
+        Version = "v1"
     });
 
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -92,9 +92,6 @@ builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>(
 
 var app = builder.Build();
 
-<<<<<<< HEAD
-// ... keep your --preview-migrations, --migrate and /api/database/health blocks unchanged ...
-=======
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Preview database migrations
@@ -103,22 +100,54 @@ if (args.Contains("--preview-migrations"))
     using var scope = app.Services.CreateScope();
     var runner = scope.ServiceProvider
         .GetRequiredService<DatabaseMigrationRunner>();
->>>>>>> origin/develop
 
-// HTTP request pipeline
+    runner.PreviewMigrations();
+    return;
+}
+
+// Run database migrations
+if (args.Contains("--migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var runner = scope.ServiceProvider
+        .GetRequiredService<DatabaseMigrationRunner>();
+
+    runner.RunMigrations();
+    return;
+}
+
+// Database health endpoint
+app.MapGet("/api/database/health", async (
+    IDbConnectionFactory connectionFactory) =>
+{
+    await using var connection =
+        await connectionFactory.CreateConnectionAsync();
+
+    await using var command = new Npgsql.NpgsqlCommand(
+        "SELECT current_database(), version();",
+        connection);
+
+    await using var reader = await command.ExecuteReaderAsync();
+    await reader.ReadAsync();
+
+    return Results.Ok(new
+    {
+        Database = reader.GetString(0),
+        Version = reader.GetString(1)
+    });
+});
+
+// Configure HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "BookNPlay API v1");
-        options.RoutePrefix = "swagger";
-    });
+    app.UseSwaggerUI();
 }
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+
 
 app.MapControllers();
 app.MapJwtAuthEndpoints(app.Environment);
