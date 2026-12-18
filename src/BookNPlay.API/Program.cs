@@ -1,3 +1,4 @@
+using BookNPlay.API.Extensions;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddBookNPlayServices();
 
