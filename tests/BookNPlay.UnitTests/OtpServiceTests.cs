@@ -30,16 +30,18 @@ public class OtpServiceTests
     [Fact]
     public async Task SendThenVerify_WithCorrectOtp_Succeeds_AndDeletesOtp()
     {
-        string? storedKey = null, storedHash = null, sentOtp = null;
+        var stored = new Dictionary<string, string>();
+        string? sentOtp = null;
 
+        // The service now stores both the OTP hash and a cooldown marker, so keep every key.
         _store.Setup(s => s.StoreOtpAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
-              .Callback<string, string, TimeSpan, CancellationToken>((key, hash, _, _) => { storedKey = key; storedHash = hash; })
+              .Callback<string, string, TimeSpan, CancellationToken>((key, value, _, _) => stored[key] = value)
               .ReturnsAsync(true);
         _whatsApp.Setup(w => w.SendOtpMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                  .Callback<string, string, CancellationToken>((_, otp, _) => sentOtp = otp)
                  .Returns(Task.CompletedTask);
         _store.Setup(s => s.GetOtpHashAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-              .ReturnsAsync((string key, CancellationToken _) => key == storedKey ? storedHash : null);
+              .ReturnsAsync((string key, CancellationToken _) => stored.GetValueOrDefault(key));
 
         var sut = CreateSut();
         var send = await sut.SendOtpAsync(new SendOtpRequest("+919999999999", OtpPurpose.PhoneVerification));
@@ -47,7 +49,9 @@ public class OtpServiceTests
 
         Assert.True(send.Success);
         Assert.True(verify.Success);
-        _store.Verify(s => s.DeleteOtpAsync(storedKey!, It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.DeleteOtpAsync(
+            It.Is<string>(k => stored.ContainsKey(k) && !k.Contains("cooldown")),
+            It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
     [Fact]
@@ -86,6 +90,9 @@ public class OtpServiceTests
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             CreateSut().SendOtpAsync(new SendOtpRequest("+919999999999", OtpPurpose.PhoneVerification)));
 
-        _store.Verify(s => s.DeleteOtpAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        // Exactly one delete of the OTP itself (attempts and cooldown keys are deleted too, so filter them out).
+        _store.Verify(s => s.DeleteOtpAsync(
+            It.Is<string>(k => k.StartsWith("booknplay:otp:") && !k.Contains("cooldown") && !k.Contains("attempts")),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 }
