@@ -1,10 +1,9 @@
-
 using DbUp;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
-namespace BookNplay.Infrastructure.Database.Migrations;
+namespace BookNPlay.Infrastructure.Database.Migrations;
 
 public sealed class DatabaseMigrationRunner
 {

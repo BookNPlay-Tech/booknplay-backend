@@ -1,82 +1,35 @@
 
-using BookNPlay.Application;
-using BookNPlay.Infrastructure;
-using BookNPlay.Infrastructure.Database;
-using BookNplay.Infrastructure.Database.Migrations;
+using BookNPlay.API.Extensions;
+
+using BookNPlay.API.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// PostgreSQL connection
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "PostgreSQL connection string is not configured.");
+// Load .env from repository root
+var envPath = Path.GetFullPath(
+    Path.Combine(builder.Environment.ContentRootPath, "..", "..", ".env"));
 
-builder.Services.AddScoped<IDbConnectionFactory>(
-    _ => new NpgsqlConnectionFactory(connectionString));
+if (File.Exists(envPath))
+{
+    DotNetEnv.Env.Load(envPath);
+}
 
-builder.Services.AddScoped<DatabaseMigrationRunner>();
+// Reload environment variables into ASP.NET Core configuration
+builder.Configuration.AddEnvironmentVariables();
 
-// Register application and infrastructure services
-builder.Services.AddControllers();
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
-
-builder.Services.AddOpenApi();
+builder.AddBookNPlayServices();
 
 var app = builder.Build();
 
-// Preview database migrations
-if (args.Contains("--preview-migrations"))
+if (app.RunMigrationCommand(args))
 {
-    using var scope = app.Services.CreateScope();
-    var runner = scope.ServiceProvider
-        .GetRequiredService<DatabaseMigrationRunner>();
-
-    runner.PreviewMigrations();
     return;
 }
 
-// Run database migrations
-if (args.Contains("--migrate"))
-{
-    using var scope = app.Services.CreateScope();
-    var runner = scope.ServiceProvider
-        .GetRequiredService<DatabaseMigrationRunner>();
+app.UseBookNPlayPipeline();
 
-    runner.RunMigrations();
-    return;
-}
-
-// Database health endpoint
-app.MapGet("/api/database/health", async (
-    IDbConnectionFactory connectionFactory) =>
-{
-    await using var connection =
-        await connectionFactory.CreateConnectionAsync();
-
-    await using var command = new Npgsql.NpgsqlCommand(
-        "SELECT current_database(), version();",
-        connection);
-
-    await using var reader = await command.ExecuteReaderAsync();
-    await reader.ReadAsync();
-
-    return Results.Ok(new
-    {
-        Database = reader.GetString(0),
-        Version = reader.GetString(1)
-    });
-});
-
-// Configure HTTP request pipeline
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-app.UseAuthorization();
-
-app.MapControllers();
+app.MapBookNPlayEndpoints();
 
 app.Run();
+
+public partial class Program { }
