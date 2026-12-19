@@ -1,4 +1,4 @@
-using BookNplay.Infrastructure.Database.Migrations;
+using BookNPlay.Infrastructure.Database.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.PostgreSql;

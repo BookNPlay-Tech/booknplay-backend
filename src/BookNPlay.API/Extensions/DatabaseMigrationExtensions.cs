@@ -1,4 +1,4 @@
-using BookNplay.Infrastructure.Database.Migrations;
+using BookNPlay.Infrastructure.Database.Migrations;
 
 namespace BookNPlay.API.Extensions;
 

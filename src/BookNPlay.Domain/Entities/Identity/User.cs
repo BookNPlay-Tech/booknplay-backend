@@ -14,6 +14,7 @@ public sealed class User
     public string? PhoneNumber { get; set; }
     public DateTimeOffset? PhoneVerifiedAt { get; set; }
     public string? ProfileImagePath { get; set; }
+	public string? ProfileImagePublicId { get; set; }
     public string? City { get; set; }
     public string CountryCode { get; set; } = "IN";
     public AccountStatus AccountStatus { get; set; } = AccountStatus.Active;

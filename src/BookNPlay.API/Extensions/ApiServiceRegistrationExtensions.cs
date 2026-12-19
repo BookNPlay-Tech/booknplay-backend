@@ -3,6 +3,8 @@ using BookNPlay.API.Features.Otp.Extensions;
 using BookNPlay.API.Filters;
 using BookNPlay.Application;
 using BookNPlay.Infrastructure;
+using BookNPlay.API.Services;
+using BookNPlay.Application.Common.Interfaces.Authentication;
 
 namespace BookNPlay.API.Extensions;
 
@@ -19,8 +21,13 @@ public static class ApiServiceRegistrationExtensions
         {
             options.Filters.Add<FluentValidationFilter>();
         });
+        
         services.AddApplication();
         services.AddInfrastructure(configuration);
+        
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        
         services.AddJwtAuthentication(configuration);
         services.AddBrowserAuthenticationServices();
         services.AddSignalR();
