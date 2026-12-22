@@ -28,7 +28,7 @@ public static class ApiServiceRegistrationExtensions
         services.AddOtpServices(configuration);
         services.AddOtpRateLimiting();
         services.AddSwaggerDocumentation();
-        services.AddWhatsAppMessaging(configuration);
+        services.AddOtpDelivery(configuration, builder.Environment);
         services.AddFrontendCors(configuration);
 
         return builder;

@@ -35,7 +35,7 @@ public static class WhatsAppServiceExtensions
                 "WhatsApp TemplateName is not configured.")
             .ValidateOnStart();
 
-        services.AddHttpClient<IWhatsAppService, WhatsAppService>(
+        services.AddHttpClient<IOtpDeliveryService, WhatsAppService>(
             (serviceProvider, client) =>
             {
                 var settings = serviceProvider

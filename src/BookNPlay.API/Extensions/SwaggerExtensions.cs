@@ -1,9 +1,36 @@
+using BookNPlay.API.Features.Authentication.Swagger;
 using Microsoft.OpenApi;
 
 namespace BookNPlay.API.Extensions;
 
 public static class SwaggerExtensions
 {
+    public static WebApplication UseSwaggerDocumentation(this WebApplication app)
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(options =>
+        {
+            options.CacheLifetime = null;
+            options.UseRequestInterceptor(
+                """
+                function (request) {
+                    if (!request.method || !request.url) return request;
+
+                    const url = new URL(request.url, window.location.href);
+                    if (url.origin === window.location.origin &&
+                        !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) {
+                        request.headers = request.headers || {};
+                        request.headers['X-BookNPlay'] = '1';
+                    }
+
+                    return request;
+                }
+                """);
+        });
+
+        return app;
+    }
+
     public static IServiceCollection AddSwaggerDocumentation(
         this IServiceCollection services)
     {
@@ -25,10 +52,7 @@ public static class SwaggerExtensions
                 Description = "Enter the JWT access token."
             });
 
-            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference("Bearer", document)] = []
-            });
+            options.OperationFilter<BearerAuthorizationOperationFilter>();
         });
 
         return services;

@@ -8,8 +8,7 @@ public static class ApiPipelineExtensions
     {
         if (app.Environment.IsDevelopment())
         {
-            app.UseSwagger();
-            app.UseSwaggerUI();
+            app.UseSwaggerDocumentation();
         }
 
         if (!app.Environment.IsDevelopment())

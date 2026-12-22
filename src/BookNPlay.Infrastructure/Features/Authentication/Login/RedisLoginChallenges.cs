@@ -29,9 +29,20 @@ public sealed class RedisLoginChallenges(IConnectionMultiplexer redis) : ILoginC
 
     public Task<bool> Consume(string id) => _db.KeyDeleteAsync(Prefix + id);
 
-    public Task<bool> AllowSend(string phone, int cooldown) => _db.StringSetAsync(
-        Prefix + "send:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(phone))),
-        "1", TimeSpan.FromSeconds(Math.Max(1, cooldown)), when: When.NotExists);
+    private static string SendKey(string phone) =>
+        Prefix + "send:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(phone)));
+
+    public async Task<string?> ReserveSend(string phone, int cooldown)
+    {
+        var reservation = RandomId();
+        return await _db.LockTakeAsync(
+            SendKey(phone), reservation, TimeSpan.FromSeconds(Math.Max(1, cooldown)))
+            ? reservation
+            : null;
+    }
+
+    public Task<bool> ReleaseSend(string phone, string reservation) =>
+        _db.LockReleaseAsync(SendKey(phone), reservation);
 
     public async Task<bool> AllowAttempt(string id, int limit)
     {
