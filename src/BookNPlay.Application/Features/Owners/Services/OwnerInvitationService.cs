@@ -1,9 +1,9 @@
-﻿using BookNPlay.Application.Features.Owners.DTOs;
+﻿using BookNPlay.Application.Common.Interfaces;
+using BookNPlay.Application.Features.Owners.DTOs;
 using BookNPlay.Application.Features.Owners.Interfaces;
 using BookNPlay.Domain.Entities.Owners;
 using BookNPlay.Domain.Enums.Owners;
-using System;
-using System.Collections.Generic;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -12,10 +12,17 @@ namespace BookNPlay.Application.Features.Owners.Services
     public class OwnerInvitationService : IOwnerInvitationService
     {
         private readonly IOwnerInvitationRepository _invitationRepository;
+        private readonly IEmailService _emailService;
+        private readonly ILogger<OwnerInvitationService> _logger;
 
-        public OwnerInvitationService(IOwnerInvitationRepository invitationRepository)
+        public OwnerInvitationService(
+            IOwnerInvitationRepository invitationRepository,
+            IEmailService emailService,
+            ILogger<OwnerInvitationService> logger)
         {
             _invitationRepository = invitationRepository;
+            _emailService = emailService;
+            _logger = logger;
         }
 
         public async Task<OwnerInvitationResponse> CreateInvitationAsync(Guid invitedByUserId,
@@ -27,11 +34,6 @@ namespace BookNPlay.Application.Features.Owners.Services
             var pending = await _invitationRepository.GetPendingByNormalizedEmailAsync(normalizedEmail);
             if (pending is not null)
             {
-                if (pending.ExpiresAt > DateTimeOffset.UtcNow)
-                {
-                    throw new InvalidOperationException("An active invitation already exists for this email.");
-                }
-
                 await _invitationRepository.ExpireAsync(pending.Id);
             }
 
@@ -51,7 +53,7 @@ namespace BookNPlay.Application.Features.Owners.Services
                 Status = OwnerInvitationStatus.Pending,
                 InvitedBy = invitedByUserId,
                 InvitedAt = DateTimeOffset.UtcNow,
-                ExpiresAt = DateTimeOffset.UtcNow.AddHours(request.ExpiresInHours is > 0 ? 
+                ExpiresAt = DateTimeOffset.UtcNow.AddHours(request.ExpiresInHours is > 0 ?
                 request.ExpiresInHours.Value : 72)
             };
 
@@ -60,6 +62,21 @@ namespace BookNPlay.Application.Features.Owners.Services
             var baseUrl = string.IsNullOrWhiteSpace(inviteBaseUrl)
                 ? "https://app.booknplay.local/owner/register"
                 : inviteBaseUrl.TrimEnd('/');
+            var inviteLink = $"{baseUrl}?token={Uri.EscapeDataString(rawToken)}";
+
+            try
+            {
+                await _emailService.SendEmailAsync(
+                    invitation.Email,
+                    "You're invited to BookNPlay as a Turf Owner",
+                    BuildInviteEmailBody(invitation.BusinessName, inviteLink, invitation.ExpiresAt));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send owner invitation email to {Email} (invitationId={InvitationId}).", invitation.Email, invitation.Id);
+                await _invitationRepository.MarkFailedAsync(invitation.Id);
+                throw new InvalidOperationException($"Invitation email failed: {ex.Message}");
+            }
 
             return new OwnerInvitationResponse
             {
@@ -68,7 +85,7 @@ namespace BookNPlay.Application.Features.Owners.Services
                 BusinessName = invitation.BusinessName,
                 Status = invitation.Status.ToString(),
                 ExpiresAt = invitation.ExpiresAt,
-                InviteLink = $"{baseUrl}?token={Uri.EscapeDataString(rawToken)}"
+                InviteLink = inviteLink
             };
         }
 
@@ -123,6 +140,26 @@ namespace BookNPlay.Application.Features.Owners.Services
         {
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
             return Convert.ToHexString(bytes);
+        }
+
+        private static string BuildInviteEmailBody(string? businessName, string inviteLink, DateTimeOffset expiresAt)
+        {
+            var businessLine = string.IsNullOrWhiteSpace(businessName)
+                ? string.Empty
+                : $"<p><strong>Business:</strong> {System.Net.WebUtility.HtmlEncode(businessName)}</p>";
+            var expiry = expiresAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'");
+
+            return $"""
+                <div style="font-family:Arial,sans-serif;line-height:1.5;color:#111">
+                  <h2>BookNPlay Owner Invitation</h2>
+                  <p>You have been invited to register as a Turf Owner on BookNPlay.</p>
+                  {businessLine}
+                  <p><a href="{inviteLink}" style="display:inline-block;padding:10px 16px;background:#0b6b3a;color:#fff;text-decoration:none;border-radius:4px">Accept invitation</a></p>
+                  <p>If the button doesn't work, copy this link:</p>
+                  <p><a href="{inviteLink}">{inviteLink}</a></p>
+                  <p>This invitation expires on {expiry}.</p>
+                </div>
+                """;
         }
     }
 }

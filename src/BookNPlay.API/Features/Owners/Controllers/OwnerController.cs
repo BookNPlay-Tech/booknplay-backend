@@ -30,26 +30,50 @@ public class OwnerController : ControllerBase
         var baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
             ? $"{Request.Scheme}://{Request.Host}/owner/register"
             : configuredBaseUrl;
-        var result = await _invitationService.CreateInvitationAsync(inviterId, request, baseUrl);
-        return Ok(result);
+
+        try
+        {
+            var result = await _invitationService.CreateInvitationAsync(inviterId, request, baseUrl);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPost("register-by-invite")]
     [Authorize]
     public async Task<IActionResult> RegisterByInvite([FromBody] AcceptOwnerInvitationRequest request)
-    { 
+    {
         var userId = GetUserId();
         var email = User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value;
-        var ownerId = await _invitationService.AcceptInvitationAsync(userId, email, request);
-        return CreatedAtAction(nameof(GetProfile), routeValues: null, value: new
+
+        try
         {
-            Id = ownerId,
-            Message = "Owner registration submitted successfully."
-        });
+            var ownerId = await _invitationService.AcceptInvitationAsync(userId, email, request);
+            return CreatedAtAction(nameof(GetProfile), routeValues: null, value: new
+            {
+                Id = ownerId,
+                Message = "Owner registration submitted successfully."
+            });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("profile")]
-    [Authorize]
+    [Authorize(Roles = "TURF_OWNER")]
     public async Task<IActionResult> GetProfile()
     {
         var userId = GetUserId();
@@ -58,7 +82,7 @@ public class OwnerController : ControllerBase
     }
 
     [HttpPut("profile")]
-    [Authorize]
+    [Authorize(Roles = "TURF_OWNER")]
     public async Task<IActionResult> UpdateProfile(UpdateOwnerProfileRequest request)
     {
         var userId = GetUserId();

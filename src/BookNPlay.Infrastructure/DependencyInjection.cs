@@ -1,4 +1,5 @@
-﻿using BookNPlay.Application.Features.Authentication.Google.Interfaces;
+﻿using BookNPlay.Application.Common.Interfaces;
+using BookNPlay.Application.Features.Authentication.Google.Interfaces;
 using BookNPlay.Application.Features.Authentication.Google.Settings;
 using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
 using BookNPlay.Application.Features.Authentication.Jwt.Settings;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using BookNPlay.Infrastructure.Database;
 using BookNPlay.Application.Features.Owners.Interfaces;
 using BookNplay.Infrastructure.Features.Owners;
+using BookNplay.Infrastructure.Email;
 
 namespace BookNPlay.Infrastructure
 {
@@ -25,9 +27,7 @@ namespace BookNPlay.Infrastructure
                 throw new InvalidOperationException("Database connection string 'DefaultConnection' is missing or empty.");
             }
 
-          
             services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
-            
 
             services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
             services.AddScoped<IJwtTokenService, JwtTokenService>();
@@ -35,6 +35,9 @@ namespace BookNPlay.Infrastructure
             services.Configure<GoogleSettings>(configuration.GetSection(GoogleSettings.SectionName));
             services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
             services.AddScoped<IGoogleUserProvisioner, GoogleUserProvisioner>();
+
+            services.Configure<EmailSettings>(configuration.GetSection("Email"));
+            services.AddScoped<IEmailService, EmailService>();
 
             services.AddScoped<IOwnerRepository, OwnerRepository>();
             services.AddScoped<IOwnerInvitationRepository, OwnerInvitationRepository>();

@@ -79,6 +79,24 @@ namespace BookNplay.Infrastructure.Features.Owners
             });
         }
 
+        public async Task MarkFailedAsync(long invitationId)
+        {
+            await using var connection = await _connectionFactory.CreateConnectionAsync();
+
+            const string sql = """
+                UPDATE public.owner_invitations
+                SET status = @Status
+                WHERE id = @Id AND status = @Pending;
+                """;
+
+            await connection.ExecuteAsync(sql, new
+            {
+                Id = invitationId,
+                Status = OwnerInvitationStatus.Failed.ToString(),
+                Pending = OwnerInvitationStatus.Pending.ToString()
+            });
+        }
+
         public async Task<OwnerInvitation?> GetByTokenHashAsync(string tokenHash)
         {
             await using var connection = await _connectionFactory.CreateConnectionAsync();

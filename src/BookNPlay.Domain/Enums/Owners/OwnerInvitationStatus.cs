@@ -5,5 +5,6 @@ public enum OwnerInvitationStatus
     Pending,
     Accepted,
     Expired,
-    Revoked
+    Revoked,
+    Failed
 }
