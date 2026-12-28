@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BookNPlay.Application.Features.Authentication.Login;
 using BookNPlay.API.Features.Authentication.Models;
 using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
 
@@ -8,9 +9,9 @@ public static class JwtAuthEndpoints
 {
     public static IEndpointRouteBuilder MapJwtAuthEndpoints(
         this IEndpointRouteBuilder endpoints,
-        IHostEnvironment environment)
+        IHostEnvironment environment, bool enableDevToken)
     {
-        if (environment.IsDevelopment())
+        if (environment.IsDevelopment() && enableDevToken)
         {
             endpoints
                 .MapPost("/api/auth/dev-token", (
@@ -29,8 +30,11 @@ public static class JwtAuthEndpoints
         }
 
         endpoints
-            .MapGet("/api/auth/me", (ClaimsPrincipal user) =>
+            .MapGet("/api/auth/me", async (ClaimsPrincipal user, IAccounts accounts) =>
             {
+                if (Guid.TryParse(user.FindFirst("sub")?.Value, out var id) && await accounts.Read(id) is { } profile)
+                    return Results.Ok(profile);
+                if (!enableDevToken || !environment.IsDevelopment()) return Results.Unauthorized();
                 return Results.Ok(new
                 {
                     UserId = user.FindFirst("sub")?.Value,
