@@ -1,4 +1,5 @@
-﻿using BookNPlay.Application.Features.Authentication.Google.Interfaces;
+﻿using BookNPlay.Application.Common.Interfaces;
+using BookNPlay.Application.Features.Authentication.Google.Interfaces;
 using BookNPlay.Application.Features.Authentication.Google.Settings;
 using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
 using BookNPlay.Application.Features.Authentication.Jwt.Settings;
@@ -10,6 +11,10 @@ using BookNPlay.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using BookNPlay.Infrastructure.Database;
+using BookNPlay.Application.Features.Owners.Interfaces;
+using BookNplay.Infrastructure.Features.Owners;
+using BookNplay.Infrastructure.Email;
 
 namespace BookNPlay.Infrastructure
 {
@@ -35,6 +40,12 @@ namespace BookNPlay.Infrastructure
             services.AddScoped<IGoogleAccountLinker, GoogleAccountLinker>();
 
             services.AddScoped<IHandlerRepository, HandlerRepository>();
+
+            services.Configure<EmailSettings>(configuration.GetSection("Email"));
+            services.AddScoped<IEmailService, EmailService>();
+
+            services.AddScoped<IOwnerRepository, OwnerRepository>();
+            services.AddScoped<IOwnerInvitationRepository, OwnerInvitationRepository>();
 
             return services;
         }

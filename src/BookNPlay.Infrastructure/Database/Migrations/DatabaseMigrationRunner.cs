@@ -1,4 +1,3 @@
-
 using DbUp;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -32,13 +31,25 @@ public sealed class DatabaseMigrationRunner
         var connectionBuilder =
             new NpgsqlConnectionStringBuilder(connectionString);
 
-        if (!string.Equals(
+        // Log database connection details
+        _logger.LogInformation(
+            "Host: {Host}, Database: {Database}, User: {User}, Port: {Port}",
+            connectionBuilder.Host,
+            connectionBuilder.Database,
+            connectionBuilder.Username,
+            connectionBuilder.Port);
+
+        var expectedDatabase =
+            _configuration["Database:Migrations:ExpectedDatabase"];
+
+        if (!string.IsNullOrWhiteSpace(expectedDatabase) &&
+            !string.Equals(
                 connectionBuilder.Database,
-                "neondb",
+                expectedDatabase,
                 StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Migration aborted: Expected database 'neondb'.");
+                $"Migration aborted: Expected database '{expectedDatabase}'.");
         }
 
         var migrationPath = Path.Combine(
@@ -50,6 +61,11 @@ public sealed class DatabaseMigrationRunner
             throw new DirectoryNotFoundException(
                 $"Migration directory not found: {migrationPath}");
 
+        // Log migration folder location
+        _logger.LogInformation(
+            "Migration path: {MigrationPath}",
+            migrationPath);
+
         return (connectionString, migrationPath);
     }
 
@@ -60,6 +76,7 @@ public sealed class DatabaseMigrationRunner
         var upgrader = DeployChanges.To
             .PostgresqlDatabase(settings.ConnectionString)
             .WithScriptsFromFileSystem(settings.MigrationPath)
+            .JournalToPostgresqlTable("public", "schemaversions")
             .LogToConsole()
             .Build();
 
@@ -84,6 +101,7 @@ public sealed class DatabaseMigrationRunner
         var upgrader = DeployChanges.To
             .PostgresqlDatabase(settings.ConnectionString)
             .WithScriptsFromFileSystem(settings.MigrationPath)
+            .JournalToPostgresqlTable("public", "schemaversions")
             .LogToConsole()
             .Build();
 
