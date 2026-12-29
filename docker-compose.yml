@@ -10,6 +10,29 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "${ConnectionStrings__DefaultConnection:?Set ConnectionStrings__DefaultConnection in .env}"
+      Jwt__Key: "${Jwt__Key:?Set Jwt__Key in .env}"
+      Jwt__Issuer: "${Jwt__Issuer:-BookNPlay}"
+      Jwt__Audience: "${Jwt__Audience:-BookNPlay.Client}"
+      Google__ClientIds__0: "${Google__ClientIds__0:-}"
+      Redis__ConnectionString: "${Redis__ConnectionString:-redis:6379}"
+      Otp__HashingKey: "${Otp__HashingKey:?Set Otp__HashingKey in .env}"
+      Otp__Length: "${Otp__Length:-6}"
+      Otp__ExpiryInMinutes: "${Otp__ExpiryInMinutes:-5}"
+      Otp__ResendCooldownInSeconds: "${Otp__ResendCooldownInSeconds:-60}"
+      Otp__MaxVerificationAttempts: "${Otp__MaxVerificationAttempts:-5}"
+      OtpDelivery__Provider: "${OtpDelivery__Provider:-WhatsApp}"
+      WhatsApp__BaseUrl: "${WhatsApp__BaseUrl:-https://graph.facebook.com}"
+      WhatsApp__ApiVersion: "${WhatsApp__ApiVersion:-v23.0}"
+      WhatsApp__PhoneNumberId: "${WhatsApp__PhoneNumberId:-}"
+      WhatsApp__AccessToken: "${WhatsApp__AccessToken:-}"
+      WhatsApp__TemplateName: "${WhatsApp__TemplateName:-}"
+      WhatsApp__LanguageCode: "${WhatsApp__LanguageCode:-en}"
+      Cors__AllowedOrigins__0: "${Cors__AllowedOrigins__0:-http://localhost:5173}"
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   postgres:
@@ -24,5 +47,20 @@ services:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: booknplay-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
+  redis_data:
   postgres_data:

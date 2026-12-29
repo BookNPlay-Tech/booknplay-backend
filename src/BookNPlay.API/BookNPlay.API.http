@@ -4,3 +4,30 @@ GET {{BookNPlay.API_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# Development only. Returns a JWT for the given user/role.
+POST {{BookNPlay.API_HostAddress}}/api/auth/dev-token
+Content-Type: application/json
+
+{
+  "userId": "11111111-1111-1111-1111-111111111111",
+  "roleCode": "PLAYER",
+  "email": "player@example.com"
+}
+
+###
+
+# Google login. Send the Google ID token from the client.
+POST {{BookNPlay.API_HostAddress}}/api/auth/google
+Content-Type: application/json
+
+{
+  "idToken": "<google-id-token>"
+}
+
+###
+
+# Requires the Authorization header with the token from /api/auth/dev-token.
+GET {{BookNPlay.API_HostAddress}}/api/auth/me
+Authorization: Bearer <access-token>
+Accept: application/json
