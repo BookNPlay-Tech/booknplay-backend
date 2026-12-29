@@ -1,4 +1,5 @@
-﻿using BookNPlay.Application.Features.Authentication.Google.Interfaces;
+﻿using BookNPlay.Application.Common.Interfaces;
+using BookNPlay.Application.Features.Authentication.Google.Interfaces;
 using BookNPlay.Application.Features.Authentication.Google.Settings;
 using BookNPlay.Application.Features.Authentication.Jwt.Interfaces;
 using BookNPlay.Application.Features.Authentication.Jwt.Settings;
@@ -43,6 +44,12 @@ namespace BookNPlay.Infrastructure
             services.AddScoped<ISportFormatRepository, SportFormatRepository>();
 
             services.AddScoped<IHandlerRepository, HandlerRepository>();
+
+            services.Configure<EmailSettings>(configuration.GetSection("Email"));
+            services.AddScoped<IEmailService, EmailService>();
+
+            services.AddScoped<IOwnerRepository, OwnerRepository>();
+            services.AddScoped<IOwnerInvitationRepository, OwnerInvitationRepository>();
 
             return services;
         }
