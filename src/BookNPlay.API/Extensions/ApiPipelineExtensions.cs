@@ -1,4 +1,5 @@
 using BookNPlay.API.Features.Authentication.Extensions;
+using BookNPlay.API.Middlewares;
 
 namespace BookNPlay.API.Extensions;
 
@@ -17,6 +18,7 @@ public static class ApiPipelineExtensions
         }
 
         app.UseFrontendCors();
+        app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseRateLimiter();
         app.UseBrowserRequestGuard();
         app.UseAuthentication();

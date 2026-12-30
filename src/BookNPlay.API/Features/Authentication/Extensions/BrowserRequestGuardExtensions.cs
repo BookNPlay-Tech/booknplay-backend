@@ -18,10 +18,29 @@ public static class BrowserRequestGuardExtensions
                 !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method))
             {
                 var origin = request.Headers.Origin.ToString();
-                if (request.Headers["X-BookNPlay"] != "1" ||
-                    (origin.Length > 0 && !allowedOrigins.Contains(origin) && origin != $"{request.Scheme}://{request.Host}"))
+                var missingHeader = request.Headers["X-BookNPlay"] != "1";
+                var originNotAllowed = origin.Length > 0 &&
+                    !allowedOrigins.Contains(origin) &&
+                    origin != $"{request.Scheme}://{request.Host}";
+                if (missingHeader || originNotAllowed)
                 {
-                    context.Response.StatusCode = 403;
+                    app.Logger.LogWarning(
+                        "Browser request rejected: method={Method}, path={Path}, origin={Origin}, missingHeader={MissingHeader}, originNotAllowed={OriginNotAllowed}",
+                        request.Method,
+                        request.Path,
+                        origin,
+                        missingHeader,
+                        originNotAllowed);
+
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "application/json; charset=utf-8";
+                    await context.Response.WriteAsJsonAsync(
+                        new
+                        {
+                            code = "browser_request_rejected",
+                            message = "Reload the page and try again."
+                        },
+                        context.RequestAborted);
                     return;
                 }
             }
