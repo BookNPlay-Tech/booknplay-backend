@@ -27,6 +27,7 @@ services:
       Otp__ExpiryInMinutes: "${Otp__ExpiryInMinutes:-5}"
       Otp__ResendCooldownInSeconds: "${Otp__ResendCooldownInSeconds:-60}"
       Otp__MaxVerificationAttempts: "${Otp__MaxVerificationAttempts:-5}"
+      Otp__DeliveryMode: "${Otp__DeliveryMode:-}"
       OtpDelivery__Provider: "${OtpDelivery__Provider:-WhatsApp}"
       WhatsApp__BaseUrl: "${WhatsApp__BaseUrl:-https://graph.facebook.com}"
       WhatsApp__ApiVersion: "${WhatsApp__ApiVersion:-v23.0}"

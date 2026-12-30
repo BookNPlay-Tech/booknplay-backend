@@ -25,7 +25,8 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
         Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? configureServices = null,
         string environment = "Development",
         string otpDeliveryProvider = "WhatsApp",
-        bool includeWhatsAppCredentials = true)
+        bool includeWhatsAppCredentials = true,
+        string? otpDeliveryMode = null)
     {
         return new TestApiFactory(
             ConnectionString,
@@ -33,7 +34,8 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
             environment,
             configureServices,
             otpDeliveryProvider,
-            includeWhatsAppCredentials);
+            includeWhatsAppCredentials,
+            otpDeliveryMode);
     }
 
     public async Task InitializeAsync()

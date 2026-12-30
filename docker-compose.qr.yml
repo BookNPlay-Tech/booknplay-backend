@@ -1,0 +1,36 @@
+# Development-only overlay. The gateway exposes no TCP port or public endpoint.
+services:
+  api:
+    environment:
+      Otp__DeliveryMode: Mock
+      OtpDelivery__Provider: Mock
+      MockWhatsApp__SocketPath: /run/booknplay-otp/gateway.sock
+    volumes:
+      - otp_gateway_socket:/run/booknplay-otp
+    networks:
+      - default
+      - otp_gateway
+    depends_on:
+      whatsapp-qr:
+        condition: service_started
+
+  whatsapp-qr:
+    build: ./dev-whatsapp-gateway
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      NODE_ENV: development
+      SOCKET_PATH: /run/booknplay-otp/gateway.sock
+      SESSION_PATH: /state
+    volumes:
+      - otp_gateway_socket:/run/booknplay-otp
+      - otp_whatsapp_session:/state
+    networks:
+      - otp_gateway
+    restart: unless-stopped
+
+networks:
+  otp_gateway:
+
+volumes:
+  otp_gateway_socket:
+  otp_whatsapp_session:
