@@ -90,6 +90,53 @@ public sealed class HandlerService : IHandlerService
         return _handlerRepository.GetAllPermissionsAsync(cancellationToken);
     }
 
+    public async Task<HandlerAssignmentResponse> UpdateStatusAsync(long id, UpdateHandlerStatusRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.ActorUserId == Guid.Empty)
+        {
+            throw new ValidationException("ActorUserId is required.");
+        }
+
+        _ = await GetByIdAsync(id, cancellationToken);
+
+        var normalized = request.Status.Trim();
+        var allowed = new[] { "Invited", "Active", "Suspended", "Revoked" };
+        if (!allowed.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ValidationException("Status must be Invited, Active, Suspended, or Revoked.");
+        }
+
+        // Normalize to canonical casing.
+        normalized = allowed.First(s => s.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+        await _handlerRepository.UpdateStatusAsync(id, normalized, cancellationToken);
+        return await GetByIdAsync(id, cancellationToken);
+    }
+
+    public async Task EnsureCanPerformAsync(long arenaId, Guid handlerUserId, string permissionCode, CancellationToken cancellationToken = default)
+    {
+        if (arenaId <= 0)
+        {
+            throw new ValidationException("ArenaId must be greater than 0.");
+        }
+
+        if (handlerUserId == Guid.Empty)
+        {
+            throw new ValidationException("Handler user id is required.");
+        }
+
+        var assignment = await _handlerRepository.GetActiveAssignmentAsync(arenaId, handlerUserId, cancellationToken);
+        if (assignment is null)
+        {
+            throw new ForbiddenException("Handler is not assigned to this arena.");
+        }
+
+        var hasPermission = assignment.Permissions.Any(p => p.Code.Equals(permissionCode, StringComparison.OrdinalIgnoreCase));
+        if (!hasPermission)
+        {
+            throw new ForbiddenException($"Handler does not have '{permissionCode}' permission.");
+        }
+    }
+
     private async Task EnsurePermissionsExistAsync(IReadOnlyCollection<int> permissionIds, CancellationToken cancellationToken)
     {
         if (permissionIds.Count == 0)

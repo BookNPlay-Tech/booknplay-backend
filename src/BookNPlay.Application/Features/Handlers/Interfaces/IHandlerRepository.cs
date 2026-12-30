@@ -11,4 +11,6 @@ public interface IHandlerRepository
     Task<bool> HasActiveAssignmentAsync(long arenaId, Guid handlerUserId, CancellationToken cancellationToken = default);
     Task<long> CreateAssignmentAsync(long arenaId, Guid handlerUserId, Guid invitedBy, IReadOnlyCollection<int> permissionIds, CancellationToken cancellationToken = default);
     Task ReplacePermissionsAsync(long assignmentId, Guid grantedBy, IReadOnlyCollection<int> permissionIds, CancellationToken cancellationToken = default);
+    Task UpdateStatusAsync(long assignmentId, string status, CancellationToken cancellationToken = default);
+    Task<HandlerAssignmentResponse?> GetActiveAssignmentAsync(long arenaId, Guid handlerUserId, CancellationToken cancellationToken = default);
 }

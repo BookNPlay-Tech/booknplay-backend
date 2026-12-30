@@ -103,6 +103,30 @@ public sealed class HandlerRepository : IHandlerRepository
         return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(sql, new { ArenaId = arenaId, HandlerUserId = handlerUserId }, cancellationToken: cancellationToken));
     }
 
+    public async Task<HandlerAssignmentResponse?> GetActiveAssignmentAsync(long arenaId, Guid handlerUserId, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT id, arena_id AS ArenaId, handler_user_id AS HandlerUserId, status,
+                   invited_at AS InvitedAt, accepted_at AS AcceptedAt, revoked_at AS RevokedAt
+            FROM handler_assignments
+            WHERE arena_id = @ArenaId
+              AND handler_user_id = @HandlerUserId
+              AND status = 'Active'
+            ORDER BY id DESC
+            LIMIT 1;
+            """;
+
+        await using var connection = await _connectionFactory.CreateConnectionAsync();
+        var row = await connection.QuerySingleOrDefaultAsync<AssignmentRow>(new CommandDefinition(sql, new { ArenaId = arenaId, HandlerUserId = handlerUserId }, cancellationToken: cancellationToken));
+        if (row is null)
+        {
+            return null;
+        }
+
+        var permissions = await GetPermissionsForAssignmentsAsync(connection, new[] { row.Id }, cancellationToken);
+        return Map(row, permissions);
+    }
+
     public async Task<long> CreateAssignmentAsync(long arenaId, Guid handlerUserId, Guid invitedBy, IReadOnlyCollection<int> permissionIds, CancellationToken cancellationToken = default)
     {
         const string insertAssignmentSql = """
@@ -188,6 +212,20 @@ public sealed class HandlerRepository : IHandlerRepository
             await transaction.RollbackAsync(cancellationToken);
             throw;
         }
+    }
+
+    public async Task UpdateStatusAsync(long assignmentId, string status, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            UPDATE handler_assignments
+            SET status = @Status,
+                accepted_at = CASE WHEN @Status = 'Active' AND accepted_at IS NULL THEN NOW() ELSE accepted_at END,
+                revoked_at = CASE WHEN @Status = 'Revoked' THEN NOW() ELSE revoked_at END
+            WHERE id = @AssignmentId;
+            """;
+
+        await using var connection = await _connectionFactory.CreateConnectionAsync();
+        await connection.ExecuteAsync(new CommandDefinition(sql, new { AssignmentId = assignmentId, Status = status }, cancellationToken: cancellationToken));
     }
 
     private static async Task<Dictionary<long, List<HandlerPermissionDto>>> GetPermissionsForAssignmentsAsync(

@@ -9,4 +9,6 @@ public interface IHandlerService
     Task<IReadOnlyList<HandlerAssignmentResponse>> GetByArenaIdAsync(long arenaId, CancellationToken cancellationToken = default);
     Task<HandlerAssignmentResponse> UpdatePermissionsAsync(long id, UpdateHandlerPermissionsRequest request, Guid grantedBy, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<HandlerPermissionDto>> GetPermissionsAsync(CancellationToken cancellationToken = default);
+    Task<HandlerAssignmentResponse> UpdateStatusAsync(long id, UpdateHandlerStatusRequest request, CancellationToken cancellationToken = default);
+    Task EnsureCanPerformAsync(long arenaId, Guid handlerUserId, string permissionCode, CancellationToken cancellationToken = default);
 }

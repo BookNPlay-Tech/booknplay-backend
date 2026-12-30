@@ -21,6 +21,7 @@ namespace BookNPlay.Application
             services.AddScoped<IOwnerService, OwnerService>();
             services.AddScoped<IOwnerInvitationService, OwnerInvitationService>();
             services.AddScoped<IHandlerService, HandlerService>();
+            services.AddScoped<IHandlerOperationsService, HandlerOperationsService>();
 
             return services;
         }

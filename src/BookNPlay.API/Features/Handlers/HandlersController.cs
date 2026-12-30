@@ -49,4 +49,11 @@ public sealed class HandlersController : ControllerBase
         var result = await _handlerService.UpdatePermissionsAsync(id, request, request.GrantedBy, cancellationToken);
         return Ok(result);
     }
+
+    [HttpPut("{id:long}/status")]
+    public async Task<IActionResult> UpdateStatus([FromRoute] long id, [FromBody] UpdateHandlerStatusRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _handlerService.UpdateStatusAsync(id, request, cancellationToken);
+        return Ok(result);
+    }
 }

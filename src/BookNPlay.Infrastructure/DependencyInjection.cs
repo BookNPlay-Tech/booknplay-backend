@@ -40,6 +40,7 @@ namespace BookNPlay.Infrastructure
             services.AddScoped<IGoogleAccountLinker, GoogleAccountLinker>();
 
             services.AddScoped<IHandlerRepository, HandlerRepository>();
+            services.AddScoped<IHandlerOperationsRepository, HandlerOperationsRepository>();
 
             services.Configure<EmailSettings>(configuration.GetSection("Email"));
             services.AddScoped<IEmailService, EmailService>();
