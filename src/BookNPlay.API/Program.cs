@@ -1,6 +1,6 @@
 using BookNPlay.API.Extensions;
 
-LoadDotEnv();
+DotEnvLoader.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddBookNPlayServices();
