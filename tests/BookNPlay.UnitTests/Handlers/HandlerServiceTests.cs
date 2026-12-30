@@ -64,5 +64,11 @@ public class HandlerServiceTests
 
         public Task ReplacePermissionsAsync(long assignmentId, Guid grantedBy, IReadOnlyCollection<int> permissionIds, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+
+        public Task UpdateStatusAsync(long assignmentId, string status, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<HandlerAssignmentResponse?> GetActiveAssignmentAsync(long arenaId, Guid handlerUserId, CancellationToken cancellationToken = default)
+            => Task.FromResult<HandlerAssignmentResponse?>(null);
     }
 }
