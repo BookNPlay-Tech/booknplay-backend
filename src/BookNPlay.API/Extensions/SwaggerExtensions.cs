@@ -12,20 +12,14 @@ public static class SwaggerExtensions
         {
             options.CacheLifetime = null;
             options.UseRequestInterceptor(
-                """
-                function (request) {
-                    if (!request.method || !request.url) return request;
-
-                    const url = new URL(request.url, window.location.href);
-                    if (url.origin === window.location.origin &&
-                        !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) {
-                        request.headers = request.headers || {};
-                        request.headers['X-BookNPlay'] = '1';
-                    }
-
-                    return request;
-                }
-                """);
+                "function (request) { " +
+                "if (!request.method || !request.url) return request; " +
+                "const url = new URL(request.url, window.location.href); " +
+                "if (url.origin === window.location.origin && " +
+                "!['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) { " +
+                "request.headers = request.headers || {}; " +
+                "request.headers['X-BookNPlay'] = '1'; " +
+                "} return request; }");
         });
 
         return app;

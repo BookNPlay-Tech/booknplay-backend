@@ -7,6 +7,9 @@ services:
     container_name: booknplay-api
     ports:
       - "8080:8080"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "${ConnectionStrings__DefaultConnection:?Set ConnectionStrings__DefaultConnection in .env}"
@@ -35,6 +38,8 @@ services:
       WhatsApp__TemplateName: "${WhatsApp__TemplateName:-}"
       WhatsApp__LanguageCode: "${WhatsApp__LanguageCode:-en}"
       Cors__AllowedOrigins__0: "${Cors__AllowedOrigins__0:-http://localhost:5173}"
+      Cors__AllowedOrigins__1: "${Cors__AllowedOrigins__1:-http://127.0.0.1:5173}"
+      Cors__AllowedOrigins__2: "${Cors__AllowedOrigins__2:-http://localhost:3000}"
     depends_on:
       postgres:
         condition: service_started
