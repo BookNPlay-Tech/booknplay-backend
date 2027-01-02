@@ -1,51 +1,62 @@
 # OTP delivery modes
 
-The same `OtpService` generates a fresh random OTP and verifies its HMAC hash
-in Redis in both modes. The provider changes only how the code is delivered;
-the API request and response formats are unchanged.
+`OtpService` still generates random OTPs, stores only their HMAC hashes in Redis,
+and verifies them with the existing expiration, cooldown, and attempt limits.
+The delivery provider does not change the API endpoints or response formats.
 
-| `OtpDelivery__Provider` | Environment | Delivery |
+| `OtpDelivery__Provider` (or `Otp__DeliveryMode`) | Environment | Delivery |
 | --- | --- | --- |
-| `WhatsApp` (default) | Any | WhatsApp Cloud API; configure phone number ID, access token, and approved template. |
-| `Mock` | Development only | Log the generated code to the API console. No WhatsApp credentials are required. |
+| `WhatsApp` (default) | Any | Existing official Meta WhatsApp Cloud API and template. |
+| `Mock` | Development only | Send through a QR-linked development WhatsApp number. |
 
-Setting `Mock` in any other environment stops the API during startup. An
-unknown provider name also stops startup. Mock mode does not skip OTP
-verification or return the OTP in an API response. The Redis store contains
-only the HMAC hash, not the plaintext code.
+If set, `Otp__DeliveryMode` takes precedence over `OtpDelivery__Provider`.
+The QR provider and gateway reject non-Development environments at startup.
+Meta credentials are not required for Development `Mock` mode. Codes are never
+printed in API logs or returned by an API endpoint.
 
-## Run locally with Mock delivery
+## Run Development QR delivery
 
-In the backend's ignored `.env`, set `OtpDelivery__Provider=Mock`. Keep the
-existing database, Redis, JWT, and OTP hashing-key settings. Docker Compose
-sets `ASPNETCORE_ENVIRONMENT=Development` for the API. WhatsApp settings can
-be blank in this mode.
+Add your existing database, Redis, JWT, and OTP hashing configuration to the
+backend's ignored `.env`. No destination number is configured in `.env`:
 
-```powershell
-docker compose up -d --build api
-docker compose logs -f api
+```env
+OtpDelivery__Provider=Mock
 ```
 
-Start registration or password sign-in, then call the existing OTP send
-endpoint (or use the frontend). Read the fresh code in the API logs next to
-`Development mock OTP for phone ending ...`, and enter that code in the
-existing verification form. The code changes with each send; `123456` is
-not a special or guaranteed value. Never expose development OTP logs to
-other users.
+The recipient is the phone number submitted through the existing frontend or
+Swagger registration/login flow. `POST /api/auth/otp/send` requires a matching,
+short-lived challenge before the backend forwards that number and its fresh OTP
+to the private gateway. Existing registration validation accepts Indian `+91`
+mobile numbers; the QR-linked WhatsApp sender can be from another country.
+Existing rate limits and resend cooldown still apply. The Compose QR overlay
+selects Mock mode even if `.env` otherwise selects WhatsApp.
 
-## Switch back to WhatsApp
-
-Set `OtpDelivery__Provider=WhatsApp` and fill in
-`WhatsApp__PhoneNumberId`, `WhatsApp__AccessToken`, and
-`WhatsApp__TemplateName` in `.env`. The Meta account must also allow the
-recipient and the template must match the message components. Recreate the
-API to load the new environment values:
+From the backend directory, run:
 
 ```powershell
-docker compose up -d --force-recreate api
+docker compose -f docker-compose.yml -f docker-compose.qr.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.qr.yml logs -f whatsapp-qr
 ```
 
-For local `dotnet run` outside Docker, set `OtpDelivery:Provider` with user
-secrets or an environment variable. The app's effective hosting environment
-must be Development for Mock mode; set `ASPNETCORE_ENVIRONMENT=Development`
-before starting the API.
+The gateway prints a QR code in its logs. On the dedicated WhatsApp number's
+phone, open **WhatsApp > Linked Devices > Link a Device** and scan the QR.
+Wait for `Development WhatsApp linked and ready.` in gateway logs, then use
+the existing frontend registration/login and OTP send/verification screens.
+Verify that the recipient entered in the form receives the actual code. If
+delivery fails while disconnected, wait for
+reconnection or scan the new QR and request another OTP.
+
+The gateway has no published TCP port. It communicates with the API through
+a private Unix socket. Only the gateway mounts the WhatsApp session volume;
+its linked-device credentials survive ordinary container restarts. Use
+`docker compose -f docker-compose.yml -f docker-compose.qr.yml down` **without**
+`-v` to preserve the session. Revoking the Linked Device clears its saved
+session and displays a fresh QR. Keep gateway logs private because QR codes
+grant access to the linked WhatsApp account.
+
+## Production Meta delivery
+
+Do not use the QR overlay in Production. Configure `OtpDelivery__Provider=WhatsApp`
+(or `Otp__DeliveryMode=WhatsApp`) and the existing `WhatsApp__PhoneNumberId`,
+`WhatsApp__AccessToken`, and `WhatsApp__TemplateName` values. The Meta provider
+and its validation remain unchanged.

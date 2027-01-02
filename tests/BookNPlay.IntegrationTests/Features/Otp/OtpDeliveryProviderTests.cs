@@ -6,7 +6,8 @@ using BookNplay.Infrastructure.Features.Otp.WhatsApp;
 using BookNPlay.Application.Features.Otp.Interfaces;
 using BookNPlay.IntegrationTests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace BookNPlay.IntegrationTests.Features.Otp;
@@ -15,18 +16,28 @@ namespace BookNPlay.IntegrationTests.Features.Otp;
 public sealed class OtpDeliveryProviderTests(IntegrationTestFixture fixture)
 {
     [Fact]
-    public async Task MockMode_WithoutWhatsAppCredentials_RequiresTheGeneratedOtp()
+    public async Task MockMode_WithoutMetaCredentials_SendsGeneratedOtpToGateway()
     {
-        var logger = new CapturingOtpLogger();
+        var phoneNumber = $"+919{Random.Shared.Next(100_000_000, 1_000_000_000)}";
+        using var gateway = new RecordingGatewayHandler();
+        using var gatewayClient = new HttpClient(gateway)
+        {
+            BaseAddress = new Uri("http://gateway/")
+        };
         using var factory = fixture.CreateFactory(
-            services => services.AddSingleton<ILogger<MockOtpDeliveryService>>(logger),
+            services =>
+            {
+                services.RemoveAll<IOtpDeliveryService>();
+                services.AddSingleton<IOtpDeliveryService>(new MockOtpDeliveryService(
+                    gatewayClient,
+                    NullLogger<MockOtpDeliveryService>.Instance));
+            },
             otpDeliveryProvider: "Mock",
             includeWhatsAppCredentials: false);
         using var client = factory.CreateClient();
         Assert.IsType<MockOtpDeliveryService>(
             factory.Services.GetRequiredService<IOtpDeliveryService>());
 
-        var phoneNumber = $"+919{Random.Shared.Next(100_000_000, 1_000_000_000)}";
         using var registration = await client.PostAsJsonAsync("/api/auth/register", new
         {
             username = $"mock{Guid.NewGuid():N}",
@@ -43,8 +54,9 @@ public sealed class OtpDeliveryProviderTests(IntegrationTestFixture fixture)
         using var sent = await client.PostAsJsonAsync(
             "/api/auth/otp/send", new { challengeId, phoneNumber });
         sent.EnsureSuccessStatusCode();
-        var otp = logger.LastOtp;
+        var otp = gateway.LastOtp;
         Assert.Matches("^[0-9]{6}$", otp);
+        Assert.Equal(phoneNumber.TrimStart('+'), gateway.LastPhoneNumber);
         Assert.DoesNotContain(otp!, await sent.Content.ReadAsStringAsync());
         Assert.False(sent.Headers.Contains("Set-Cookie"));
 
@@ -58,6 +70,31 @@ public sealed class OtpDeliveryProviderTests(IntegrationTestFixture fixture)
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
         Assert.True(verified.Headers.Contains("Set-Cookie"));
         Assert.DoesNotContain(otp!, await verified.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public void MockMode_ResolvesTheQrGatewayClient()
+    {
+        using var factory = fixture.CreateFactory(
+            otpDeliveryProvider: "Mock",
+            includeWhatsAppCredentials: false);
+        using var client = factory.CreateClient();
+
+        Assert.IsType<MockOtpDeliveryService>(
+            factory.Services.GetRequiredService<IOtpDeliveryService>());
+    }
+
+    [Fact]
+    public void DeliveryModeAlias_OverridesLegacyProvider()
+    {
+        using var factory = fixture.CreateFactory(
+            otpDeliveryProvider: "WhatsApp",
+            includeWhatsAppCredentials: false,
+            otpDeliveryMode: "Mock");
+        using var client = factory.CreateClient();
+
+        Assert.IsType<MockOtpDeliveryService>(
+            factory.Services.GetRequiredService<IOtpDeliveryService>());
     }
 
     [Fact]
@@ -83,6 +120,41 @@ public sealed class OtpDeliveryProviderTests(IntegrationTestFixture fixture)
     }
 
     [Fact]
+    public void DeliveryModeAlias_MockInProduction_FailsDuringStartup()
+    {
+        using var factory = fixture.CreateFactory(
+            environment: "Production",
+            otpDeliveryProvider: "WhatsApp",
+            otpDeliveryMode: "Mock");
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        Assert.Contains("only available in Development", exception.Message);
+    }
+
+    [Fact]
+    public void WhatsAppMode_InProduction_StillResolvesMetaProvider()
+    {
+        using var factory = fixture.CreateFactory(environment: "Production");
+        using var client = factory.CreateClient();
+
+        Assert.IsType<WhatsAppService>(
+            factory.Services.GetRequiredService<IOtpDeliveryService>());
+    }
+
+    [Fact]
+    public void WhatsAppAlias_InProduction_OverridesLegacyMockProvider()
+    {
+        using var factory = fixture.CreateFactory(
+            environment: "Production",
+            otpDeliveryProvider: "Mock",
+            otpDeliveryMode: "WhatsApp");
+        using var client = factory.CreateClient();
+
+        Assert.IsType<WhatsAppService>(
+            factory.Services.GetRequiredService<IOtpDeliveryService>());
+    }
+
+    [Fact]
     public void UnknownProvider_FailsDuringStartup()
     {
         using var factory = fixture.CreateFactory(
@@ -103,26 +175,20 @@ public sealed class OtpDeliveryProviderTests(IntegrationTestFixture fixture)
         Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
     }
 
-    private sealed class CapturingOtpLogger : ILogger<MockOtpDeliveryService>
+    private sealed class RecordingGatewayHandler : HttpMessageHandler
     {
         public string? LastOtp { get; private set; }
+        public string? LastPhoneNumber { get; private set; }
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
-            if (state is IEnumerable<KeyValuePair<string, object?>> properties)
-            {
-                LastOtp = properties.FirstOrDefault(property => property.Key == "Otp")
-                    .Value?.ToString();
-            }
+            Assert.Equal("/send", request.RequestUri?.AbsolutePath);
+            using var body = await request.Content!.ReadFromJsonAsync<JsonDocument>(cancellationToken);
+            LastOtp = body!.RootElement.GetProperty("otp").GetString();
+            LastPhoneNumber = body.RootElement.GetProperty("phoneNumber").GetString();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
     }
 }
